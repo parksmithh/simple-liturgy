@@ -30,6 +30,8 @@ jobs:
           node-version: "22"
       - name: Rewrite the staging copy
         run: node scripts/prepare-staging-tree.mjs
+      - name: Build Kindle prayer pages
+        run: node scripts/build-kindle.mjs
       - name: Publish to the staging repository
         env:
           STAGING_REPO_TOKEN: ${{ secrets.STAGING_REPO_TOKEN }}

@@ -1,5 +1,5 @@
-import { complineServiceAt } from "./compline-preference.js?v=0.3.170";
-import { noondayServiceAt } from "./noonday-preference.js?v=0.3.170";
+import { complineServiceAt } from "./compline-preference.js?v=0.3.171";
+import { noondayServiceAt } from "./noonday-preference.js?v=0.3.171";
 
 export function localIsoDate(date = new Date()) {
   const year = date.getFullYear();

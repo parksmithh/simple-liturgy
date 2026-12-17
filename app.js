@@ -266,12 +266,14 @@ appVersion.textContent = appVersionLabel();
 let psalmDisplayMode = initializePsalmPreference(psalmContext);
 psalmBoundary.setMode("by-time-of-day");
 let scriptureMode = initializeScripturePreference(scriptureContext);
+let scripturePackFailed = false;
 let noondayEnabled = initializeNoondayPreference(noondayContext);
 let complineEnabled = initializeComplinePreference(complineContext);
 prayerFormat = initializePrayerFormatPreference(prayerFormatContext);
-scripturePackLoader.prefetchAll().then(() => {
-  if (bundle && collects) render();
-});
+// The selected edition can render while the other downloads for offline use.
+// The loader shares any request already in progress.
+loadSelectedScripture();
+scripturePackLoader.prefetchAll();
 prayerSchedule.setNoondayEnabled(noondayEnabled);
 prayerSchedule.setComplineEnabled(complineEnabled);
 
@@ -671,12 +673,31 @@ function scripturePackForMode(mode = scriptureMode) {
   return edition ? scripturePackLoader.getCached(edition) : null;
 }
 
+async function loadSelectedScripture(options) {
+  const edition = editionForMode(scriptureMode);
+  scripturePackFailed = false;
+  if (!edition || scripturePackLoader.getCached(edition)) return;
+  const pack = await scripturePackLoader.loadEdition(edition, options).catch(() => null);
+  if (edition !== editionForMode(scriptureMode)) return;
+  scripturePackFailed = !pack;
+  if (screen.querySelector(".scripture-unavailable-note")) render();
+}
+
+function retryScripture() {
+  if (!scripturePackFailed) return;
+  loadSelectedScripture({ reload: true });
+  if (screen.querySelector(".scripture-unavailable-note")) render();
+}
+
+window.addEventListener("online", retryScripture);
+
 function withScripture(view) {
   if (!view || view.error) return view;
   const pack = scripturePackForMode();
   const options = {
     scriptureMode,
     pack,
+    packFailed: scripturePackFailed,
     psalmDisplayMode: effectivePsalmDisplayMode(),
     psalmOffice: currentPsalmOffice(),
   };
@@ -1599,6 +1620,7 @@ deviceScreen.addEventListener("click", event => {
     reading: Boolean(reading),
   });
   if (decision.preventDefault) event.preventDefault();
+  if (decision.action === "RETRY_SCRIPTURE") return retryScripture();
   if (decision.action === "SWITCH_OFFICE") {
     const office = control.dataset.office;
     if (!isFullOfficeService(office) || office === activeService) return;
@@ -1668,9 +1690,7 @@ bindScripturePreference({
   onChange: mode => {
     scriptureMode = mode;
     invalidateLayouts();
-    if (mode !== "off") {
-      scripturePackLoader.prefetchAll().then(() => remapFocusAfterScriptureChange());
-    }
+    loadSelectedScripture();
     remapFocusAfterScriptureChange();
   },
 });

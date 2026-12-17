@@ -829,14 +829,19 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       const sections = [...full.matchAll(/class="passage" id="([^"]+)"/g)].map(match => match[1]);
       const links = [...full.matchAll(/<a href="#([^"]+)"[^>]*>/g)].map(match => match[1])
         .filter(key => key !== "readings" && key !== "top");
-      assert(sections.length === (service === "morning" ? 15 : 13) && links.join() === sections.join()
+      assert(sections.length === (service === "morning" ? 14 : 13) && links.join() === sections.join()
         && new Set(sections).size === sections.length, "Traditional overview matches reading order");
       assert(full.includes(service === "morning" ? "Jubilate" : "O Gracious Light")
         && full.includes(service === "morning" ? "Psalm 119 ·" : "Psalm 49 ·"), "appointed invitatory and Psalter");
       assert(full.includes(service === "morning" ? "2 Peter 2:1-10a" : "Zechariah 3:1-10")
-        && full.includes("Mark 1:1-8"), "lessons match the web reader");
+        && full.includes("Mark 1:1-8") === (service === "evening"), "Year One reserves the Gospel for Evening");
       assert(!full.includes(service === "morning" ? "Zechariah 3:1-10" : "2 Peter 2:1-10a"), "one office only");
     }
+    const christmasEve = await read("2026-12-24.html");
+    assert(christmasEve.includes('href="#evening"') && christmasEve.includes("89:1-29"), "Simple includes Christmas Eve Psalms");
+    assert(!(await read("2026-12-21.morning.html")).includes("John 14:1-7")
+      && (await read("2026-12-21.evening.html")).includes("John 14:1-7"), "St. Thomas evening Gospel stays in Evening");
+    assert(!(await read("2027-03-28.html")).includes("page 285"), "Easter prayer omits the Vigil direction");
     const todayScript = await read("today.min.js");
     assert(entry.includes('src="today.min.js"'), "automatic date entry");
     const requests = [];
@@ -1652,6 +1657,74 @@ await checkAsync("scripture packs resolve appointed lesson samples", async () =>
   assert(workerSource.includes("scripture-resolve.js"), "SW shells scripture modules");
 });
 
+await checkAsync("BCP readings resolve in both editions without dropping or repeating verse ranges", async () => {
+  for (const edition of ["engwebp", "eng-kjv"]) {
+    const pack = JSON.parse(await readText(`data/scripture/${edition}.json`));
+    for (const [citation, first, last] of [
+      ["Jude 17-25", 17, 25], ["2 John -13", 1, 13], ["Obadiah 15-21", 15, 21],
+      ["Philemon 1-24", 1, 24], ["3 John 1:1-14", 1, 14], ["Heb, 1:1-12", 1, 12],
+      ["Luke 1:39-48a(48b-56)", 39, 56], ["Revelation 7:(4-8)9-17", 4, 17],
+    ]) {
+      const result = resolveCitation(citation, pack);
+      assert(result.ok && result.verses.length === last - first + 1
+        && result.verses.every((verse, i) => verse.verse === first + i), `${edition} ${citation} range`);
+    }
+    const goodFriday = resolveCitation(psalmTokensToCitation("40:1:1-14(15-19), 54"), pack);
+    assert(goodFriday.ok && goodFriday.verses[0].chapter === 40 && goodFriday.verses[0].verse === 1
+      && goodFriday.verses.at(-1).chapter === 54, "Good Friday starts at Psalm 40:1 and includes Psalm 54");
+    assert(!resolveCitation("Psalm 40:1:1-14; Psalm 54", pack).ok, "never silently drop a malformed segment");
+    const spans = resolveCitation("Job 32:1-10, 19--33:1, 19-28", pack);
+    assert(spans.ok && spans.verses[10].verse === 19 && spans.verses.at(-1).chapter === 33
+      && spans.verses.at(-1).verse === 28, "continue in the chapter reached by the cross-chapter range");
+    const sections = resolveCitation("Job 9:1; 10:1-9, 16-22", pack);
+    assert(sections.ok && sections.verses.length === 17 && sections.verses.at(-1).chapter === 10,
+      "a new chapter after a semicolon keeps its comma-separated verses");
+  }
+});
+
+await checkAsync("Simple and Traditional use the appointed Psalms and collects", async () => {
+  const bundle = parseBundle(await readText("firmware/circuitpython/readings.active.jsonl"));
+  const collects = parseCollects(await readText("data/collects/collects.json"));
+  const appointments = JSON.parse(await readText("dor-engine/office-appointments.json"));
+  const riteTwo = JSON.parse(await readText("data/daily-office/rite-two.json"));
+  const psalter = JSON.parse(await readText("data/daily-office/psalter.json"));
+  const simple = date => model(bundle, { offset: 0 }, date, collects);
+  const office = (date, service) => {
+    const day = bundle.dates.get(date);
+    return composeDailyOffice({ date, day, service, collect: resolvePrayer(collects, day), riteTwo, psalter, appointments });
+  };
+  for (const date of bundle.dates.keys()) {
+    const view = simple(date);
+    const key = appointments.contexts[date].evening_key;
+    assert(view.psalms.morning && view.psalms.evening, `both Psalm slots for ${date}`);
+    if (appointments.eves[key]) {
+      const expected = appointments.eves[key].evening.psalms.map(p => p.raw).join(", ");
+      assert(view.psalms.evening === expected, `${date} ${key} requires ${expected}`);
+    }
+  }
+  for (const [date, expected] of [
+    ["2025-01-04", "136"], ["2026-01-03", "136"], ["2029-12-29", "23, 27"],
+    ["2027-01-04", "89:1-29"], ["2026-12-24", "89:1-29"],
+  ]) {
+    assert(simple(date).psalms.evening === expected, `Simple Psalms for ${date}`);
+    const psalms = office(date, "evening").sections.find(section => section.key === "EVENING_PSALMS");
+    assert(psalms.view.citation.replace(/^Psalms? /, "") === expected, `Traditional Psalms for ${date}`);
+  }
+  assert(simple("2027-03-28").prayer.text.startsWith("O God, who for our redemption"), "Easter starts with the collect");
+  for (const date of ["2027-05-06", "2027-05-07", "2027-05-08"]) {
+    assert(simple(date).prayer.title === "Ascension Day", `Ascension collect for ${date}`);
+  }
+  assert(simple("2025-05-31").prayer.title === "The Visitation", "feast takes precedence after Ascension");
+  assert(simple("2027-10-30").values.GS === "Matthew 13:31-35", "Proper 25 Saturday Gospel");
+  assert(simple("2026-12-21").values.GS === "John 14:1-7", "Simple keeps the daily Gospel");
+  const lessons = (date, service) => office(date, service).sections.filter(s => s.key.includes("_LESSON_")).map(s => s.view.citation);
+  assert(lessons("2026-12-21", "morning").join() === "Job 42:1-6,1 Peter 1:3-9", "St. Thomas Morning");
+  assert(lessons("2026-12-21", "evening").join() === "Isaiah 43:8-13,John 14:1-7", "St. Thomas Evening");
+  assert(lessons("2027-10-30", "evening").includes("Matthew 13:31-35"), "Traditional Proper 25 Gospel");
+  assert(office("2028-04-29", "morning").sections.find(s => s.key === "MORNING_PSALMS")
+    .view.citation.includes("21:1-14"), "the complete BCP Psalm 21 includes verse 14");
+});
+
 await checkAsync("page breaks keep every verse character once", async () => {
   const web = JSON.parse(await readText("data/scripture/engwebp.json"));
   const kjv = JSON.parse(await readText("data/scripture/eng-kjv.json"));
@@ -1670,10 +1743,9 @@ await checkAsync("page breaks keep every verse character once", async () => {
   ]);
   for (const reading of bundle.readings.values()) {
     for (const lesson of reading.lessons || []) citations.add(String(lesson));
-    const psalms = psalmTokensToCitation(
-      [reading.psalms_morning, reading.psalms_evening].flat().filter(Boolean).join(", "),
-    );
-    if (psalms) citations.add(psalms);
+    for (const tokens of [reading.psalms_morning, reading.psalms_evening]) {
+      if (tokens.length) citations.add(psalmTokensToCitation(tokens));
+    }
   }
 
   const seen = new Set();
@@ -1753,7 +1825,7 @@ await checkAsync("page breaks keep every verse character once", async () => {
   for (const [packName, pack] of [["WEB", web], ["KJV", kjv]]) {
     for (const citation of citations) {
       const resolved = resolveCitation(citation, pack);
-      if (!resolved.ok) continue;
+      assert(resolved.ok, `${packName} could not resolve ${citation}: ${resolved.reason}`);
       const decorated = decorateScriptureVerses(resolved.verses);
       for (const budget of budgets) {
         const fitted = paginateScriptureVersesByFit(decorated.verses, candidate => (
@@ -1810,6 +1882,9 @@ await checkAsync("scripture preference remaps Simple and Traditional lesson focu
   assert(psalmTokensToCitation("119:1-24") === "Psalm 119:1-24", "ranged psalm tokens keep verses");
   assert(psalmTokensToCitation("21:1-7(8-14)").includes("(8-14)"), "optional psalm verses preserved for resolver");
   assert(psalmTokensToCitation("[59, 60] or 33") === "Psalm 59; Psalm 60", "bracketed or-alternatives take first choice");
+  assert(psalmTokensToCitation("[59, 60] or 19, 46") === "Psalm 59; Psalm 60", "do not mix two Psalm choices");
+  assert(psalmTokensToCitation("95* & 32, 143") === "Psalm 95; Psalm 32; Psalm 143", "Simple includes the invitatory once");
+  assert(psalmTokensToCitation("137:1-6)7-9), 144") === "Psalm 137:1-6(7-9); Psalm 144", "Psalm 137 keeps its optional ending");
   // Pin a day whose morning/evening Psalms are each a single ranged chapter (not date-dependent).
   const singlePsalmDay = "2026-09-28";
   const singlePsalmFocus = model(bundle, { offset: 0, focus: "PS", focusPage: 0 }, singlePsalmDay, collects);

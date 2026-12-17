@@ -3,6 +3,7 @@ import {
   structuralPageAnchor,
   validateOfficeDocument,
 } from "./office-document.js?v=0.3.171";
+import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.171";
 
 const OFFICE_SOURCE = Object.freeze({
   morning: {
@@ -321,19 +322,16 @@ function invitatoryAntiphonBlock(riteTwo, context) {
   return rawBlock(raw, { text: cleanConditionalAlleluia(raw.text, inEaster) });
 }
 
-function appointedPsalmTokens(officeAppointment, date) {
+export function selectAppointedPsalms(officeAppointment, date, service) {
+  const saturday = service === "evening" && christmasEveningPsalms(date);
+  const selections = saturday ? [{ raw: saturday }] : officeAppointment.psalms;
   const tokens = [];
-  for (const selection of officeAppointment.psalms) {
+  for (const selection of selections) {
     const choices = selection.alternatives?.length
       ? selection.alternatives
       : [selection.appointed || selection.raw];
-    const chosen = choices[rotationIndex(date, choices.length)]
+    const chosen = psalmCitation(choices[rotationIndex(date, choices.length)])
       .replace(/[\[\]]/g, "")
-      .replace(/(\d+):\d+:(\d+\s*[-–—])/g, "$1:$2")
-      .replace(
-        /(\d+):(\d+)-(\d+)\)(\d+)-(\d+)\)/g,
-        (_, psalm, first, _requiredEnd, _continuationFirst, continuationEnd) => `${psalm}:${first}-${continuationEnd}`,
-      )
       .replace(
         /(\d+):(\d+)-(\d+)\)?\((\d+)(?:-(\d+))?\)(\d+)-(\d+)\)?/g,
         (_, psalm, first, _requiredEnd, _optionalFirst, _optionalEnd, _continuationFirst, continuationEnd) => `${psalm}:${first}-${continuationEnd}`,
@@ -352,10 +350,6 @@ function appointedPsalmTokens(officeAppointment, date) {
     tokens.push(...parsed);
   }
   return tokens;
-}
-
-export function selectAppointedPsalms(officeAppointment, date) {
-  return appointedPsalmTokens(officeAppointment, date);
 }
 
 function psalmBlocks(service, tokens, psalter) {
@@ -586,7 +580,6 @@ function lessonAndCanticleSections(
   officeAppointment,
   context,
   date,
-  lessonCitations = null,
 ) {
   const source = {
     id: officeAppointment.source.id,
@@ -598,13 +591,10 @@ function lessonAndCanticleSections(
     if (lesson.alternative && lessonGroups.length > 0) lessonGroups.at(-1).push(lesson);
     else lessonGroups.push([lesson]);
   }
-  const appointedLessons = lessonGroups.map(group => group[rotationIndex(date, group.length)]);
-  const selectedLessons = Array.isArray(lessonCitations) && lessonCitations.length > 0
-    ? lessonCitations.map(citation => ({ citation }))
-    : appointedLessons;
+  const selectedLessons = lessonGroups.map(group => group[rotationIndex(date, group.length)]);
   return selectedLessons.flatMap((lesson, index) => {
     const position = index + 1;
-    const citation = lesson.citation;
+    const citation = lessonCitation(lesson.citation, officeAppointment.key);
     const lessonBlock = customBlock(
       `${service}.lesson-${position}`,
       "citation",
@@ -659,7 +649,6 @@ export function composeDailyOffice({
   riteTwo,
   psalter,
   appointments,
-  lessonCitations = null,
 }) {
   if (!["morning", "evening"].includes(service)) throw new TypeError("Full office service must be morning or evening");
   const context = appointments.contexts[date];
@@ -675,7 +664,7 @@ export function composeDailyOffice({
   const prayers = office.sections[service === "morning" ? 7 : 6].blocks;
   const creed = office.sections[service === "morning" ? 6 : 5].blocks;
   const suffrageIndexes = rotationIndex(date, 2) === 0 ? [9, 10] : [12];
-  const appointedTokens = appointedPsalmTokens(appointment[service], date);
+  const appointedTokens = selectAppointedPsalms(appointment[service], date, service);
   const openingSentence = seasonalSentence(riteTwo, context);
   const confessionIndexes = service === "evening" ? [4, 5, 7, 8] : [4, 5, 7];
   const absolutionIndex = service === "evening" ? 10 : 9;
@@ -795,7 +784,6 @@ export function composeDailyOffice({
     appointment,
     context,
     date,
-    lessonCitations,
   ));
   const conclusion = conclusionBlocks(service, riteTwo, context, date);
   sections.push(

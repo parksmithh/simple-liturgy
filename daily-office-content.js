@@ -385,7 +385,7 @@ export function createDailyOfficeDayLoader({
         ]) {
           const office = keyedAppointments.get(key)?.value?.[service];
           if (!office) throw new Error(`Daily Office appointment ${key} for ${date} is unavailable`);
-          for (const token of selectAppointedPsalms(office, date)) psalmNumbers.add(token.number);
+          for (const token of selectAppointedPsalms(office, date, service)) psalmNumbers.add(token.number);
         }
         const content = emptyDailyOfficeContent(riteTwo);
         content.appointments.contexts[date] = context;

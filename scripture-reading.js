@@ -1,5 +1,6 @@
 import { editionForMode } from "./scripture-preference.js?v=0.3.171";
 import { resolveCitation, unavailableNote } from "./scripture-resolve.js?v=0.3.171";
+import { psalmCitation } from "./lectionary.js?v=0.3.171";
 
 /** Unicode ellipsis used when a verse is split across pages. */
 export const VERSE_ELLIPSIS = "\u2026";
@@ -124,50 +125,16 @@ export function decorateScriptureVerses(verses) {
   return { verses: withChapterHeadings(verses), chapterHeadings: true };
 }
 
-/**
- * Split joined psalm token strings on commas that are not inside [] or ().
- * e.g. "66, 67" → ["66","67"]; "[59, 60] or 33, 146" → ["[59, 60] or 33","146"]
- */
-function splitPsalmTokenString(value) {
-  const parts = [];
-  let depth = 0;
-  let current = "";
-  for (const ch of String(value || "")) {
-    if (ch === "[" || ch === "(") depth += 1;
-    else if (ch === "]" || ch === ")") depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) {
-      if (current.trim()) parts.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += ch;
-  }
-  if (current.trim()) parts.push(current.trim());
-  return parts;
-}
-
-/**
- * Convert BCP Simple-liturgy psalm tokens into a resolver-ready citation.
- * Tokens may be an array ("66", "119:1-24") or a joined string ("66, 67").
- * @returns {string} e.g. "Psalm 66; Psalm 67" or "Psalm 119:1-24" (empty if none)
- */
+/** Pick the first complete Psalm alternative for each office before splitting the list. */
 export function psalmTokensToCitation(tokens) {
-  const raw = Array.isArray(tokens)
-    ? tokens.join(", ")
-    : String(tokens || "").replace(/\n+/g, ", ");
-  if (!raw.trim()) return "";
-
-  const citations = [];
-  for (const token of splitPsalmTokenString(raw)) {
-    let cleaned = token.replace(/[\[\]]/g, "").replace(/\*+/g, "").trim();
-    if (!cleaned) continue;
-    const orSplit = cleaned.split(/\s+or\s+/i);
-    if (orSplit.length > 1) cleaned = orSplit[0].trim();
-    for (const piece of cleaned.split(/\s*,\s*/).map(part => part.trim()).filter(Boolean)) {
-      if (/^\d/.test(piece)) citations.push(`Psalm ${piece}`);
-    }
-  }
-  return citations.join("; ");
+  const raw = Array.isArray(tokens) ? tokens.join(", ") : String(tokens || "");
+  return raw.split(/\n+/)
+    .map(line => psalmCitation(line).split(/\s+or\s+/i, 1)[0])
+    .flatMap(choice => choice.replace(/[\[\]]/g, "").split(/[,;]/))
+    .map(part => part.trim())
+    .filter(Boolean)
+    .map(part => "Psalm " + part)
+    .join("; ");
 }
 
 /** Citation for Simple PS focus given morning/evening token strings and display prefs. */
@@ -180,7 +147,7 @@ export function simplePsalmCitation(psalms, {
     const office = psalmOffice === "evening" ? "evening" : "morning";
     return psalmTokensToCitation(psalms[office] || "");
   }
-  return psalmTokensToCitation([psalms.morning, psalms.evening].filter(Boolean).join(", "));
+  return [psalms.morning, psalms.evening].map(psalmTokensToCitation).filter(Boolean).join("; ");
 }
 
 /** Non-whitespace runs in `text`, as [start, end) indexes into that string. */
@@ -379,11 +346,12 @@ export function applyScriptureToSimpleView(view, {
     });
     if (built) scripturePages[key] = built;
   }
-  const psalmCitation = simplePsalmCitation(view.psalms, { psalmDisplayMode, psalmOffice })
-    || psalmTokensToCitation(view.values.PS);
-  if (psalmCitation) {
+  const psalms = view.psalms
+    ? simplePsalmCitation(view.psalms, { psalmDisplayMode, psalmOffice })
+    : psalmTokensToCitation(view.values.PS);
+  if (psalms) {
     const built = scriptureLessonPages({
-      citation: psalmCitation,
+      citation: psalms,
       scriptureMode,
       pack,
     });

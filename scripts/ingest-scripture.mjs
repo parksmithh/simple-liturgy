@@ -19,7 +19,6 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync }
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
-import { createGunzip } from "node:zlib";
 import { Readable } from "node:stream";
 import { execFileSync } from "node:child_process";
 
@@ -27,7 +26,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = join(ROOT, "data", "scripture");
 const EBIBLE = "https://ebible.org/Scriptures";
 
-/** Deuterocanon source for the WEB pack. engwebp is the Protestant subset. */
 const WEB_DEUTEROCANON = {
   id: "engwebu",
   zip: "engwebu_usfx.zip",
@@ -239,17 +237,6 @@ function filterEditionBooks(editionId, books) {
   return filtered;
 }
 
-function mergeDeuterocanon(protestantBooks, dcBooks) {
-  const merged = Object.create(null);
-  for (const id of Object.keys(protestantBooks)) merged[id] = protestantBooks[id];
-  for (const id of Object.keys(dcBooks)) {
-    if (PROTESTANT_66.has(id) || FRONT_MATTER.has(id)) continue;
-    if (countVerses({ [id]: dcBooks[id] }) === 0) continue;
-    merged[id] = dcBooks[id];
-  }
-  return merged;
-}
-
 async function loadUsfxBooks(cacheDir, edition) {
   const zipPath = await ensureZip(cacheDir, edition);
   const workDir = join(cacheDir, "extracted", edition.id);
@@ -259,15 +246,16 @@ async function loadUsfxBooks(cacheDir, edition) {
 }
 
 async function buildEdition(cacheDir, edition) {
-  let books = await loadUsfxBooks(cacheDir, edition);
-  books = filterEditionBooks(edition.id, books);
+  const books = filterEditionBooks(edition.id, await loadUsfxBooks(cacheDir, edition));
+  const baseCount = Object.keys(books).length;
+  if (baseCount < edition.expectMinBooks) {
+    throw new Error(`${edition.id}: only ${baseCount} books (expected >= ${edition.expectMinBooks})`);
+  }
   if (edition.id === "engwebp") {
     const dcBooks = await loadUsfxBooks(cacheDir, WEB_DEUTEROCANON);
-    books = mergeDeuterocanon(books, dcBooks);
-  }
-  const bookIds = Object.keys(books);
-  if (bookIds.length < edition.expectMinBooks) {
-    throw new Error(`${edition.id}: only ${bookIds.length} books (expected >= ${edition.expectMinBooks})`);
+    for (const [id, chapters] of Object.entries(dcBooks)) {
+      if (!PROTESTANT_66.has(id)) books[id] = chapters;
+    }
   }
   assertSmoke(books, edition.id);
   const pack = {
@@ -277,7 +265,7 @@ async function buildEdition(cacheDir, edition) {
     source: edition.id === "engwebp"
       ? "eBible engwebp USFX + engwebu deuterocanon"
       : `eBible ${edition.id} USFX`,
-    book_count: bookIds.length,
+    book_count: Object.keys(books).length,
     verse_count: countVerses(books),
     books,
   };

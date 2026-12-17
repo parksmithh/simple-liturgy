@@ -1,5 +1,5 @@
 import { initializeAnalytics } from "./analytics.js?v=0.3.171";
-import { controlModel, createState, dateWithOffset, focusPageCounts, focusSwipeEvent, handle, keyboardEvent, lessonValues, LORDS_PRAYER_TEXT, model, numberedLiturgicalTextHtml, paginatePrayerByFit, paginateTimedOfficeByFit, parseBundle, parseCollects, prayerAvailableHeight, prayerLineationHtml, remapFocusPageAfterLayout, resolvePrayer, screenClickDecision, screenHtml, scriptureCitationPresentation, stateAfterDateChange, stateForDate, swipeEvent, timedOfficeAvailableHeight, timedOfficeTextHtml, upcomingFeastDays, usesNumberedVerseLayout } from "./bookmark-engine.js?v=0.3.171";
+import { controlModel, createState, dateWithOffset, focusPageCounts, focusSwipeEvent, handle, keyboardEvent, LORDS_PRAYER_TEXT, model, numberedLiturgicalTextHtml, paginatePrayerByFit, paginateTimedOfficeByFit, parseBundle, parseCollects, prayerAvailableHeight, prayerLineationHtml, remapFocusPageAfterLayout, resolvePrayer, screenClickDecision, screenHtml, scriptureCitationPresentation, stateAfterDateChange, stateForDate, swipeEvent, timedOfficeAvailableHeight, timedOfficeTextHtml, upcomingFeastDays, usesNumberedVerseLayout } from "./bookmark-engine.js?v=0.3.171";
 import { bindComplinePreference, complinePreviewMarkerAt, complinePreviewRelation, createComplineBoundaryTimer, initializeComplinePreference, refreshComplinePreview, setComplineEnabled, shouldShowComplinePreview } from "./compline-preference.js?v=0.3.171";
 import { createDailyOfficeDayLoader, mergeDailyOfficeContent } from "./daily-office-content.js?v=0.3.171";
 import { composeDailyOffice } from "./daily-office.js?v=0.3.171";
@@ -437,12 +437,8 @@ function fullOfficeDocument(service, date) {
   const cacheKey = `${service}:${date}`;
   if (fullOfficeDocumentCache.has(cacheKey)) return fullOfficeDocumentCache.get(cacheKey);
   const day = bundle?.dates.get(date);
-  const reading = day ? bundle?.readings.get(day.key) : null;
   const collect = resolvePrayer(collects, day);
-  if (!day || !reading || !collect || !hasFullOfficeDate(date)) return null;
-  const dailyLessons = lessonValues(reading.lessons);
-  const morningLessonCitations = [dailyLessons.OT, dailyLessons.NT, dailyLessons.GS]
-    .filter(citation => citation && citation !== "-");
+  if (!day || !collect || !hasFullOfficeDate(date)) return null;
   const document = composeDailyOffice({
     service,
     date,
@@ -451,7 +447,6 @@ function fullOfficeDocument(service, date) {
     riteTwo: fullOfficeContent.riteTwo,
     psalter: fullOfficeContent.psalter,
     appointments: fullOfficeContent.appointments,
-    lessonCitations: service === "morning" ? morningLessonCitations : null,
   });
   fullOfficeDocumentCache.set(cacheKey, document);
   while (fullOfficeDocumentCache.size > 8) {

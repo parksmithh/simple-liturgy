@@ -265,6 +265,8 @@
         <div><strong>Tap left or right edge</strong><span>Move backward or forward</span></div>
         <div><strong>Swipe left or right</strong><span>Move between days or focused readings</span></div>
         <div><strong>Tap the middle</strong><span>Start or advance focus mode</span></div>
+        <div><strong>Tap ☰</strong><span>Return to the contents for this day</span></div>
+        <div><strong>Press and hold</strong><span>Select text in a reading</span></div>
         <div><strong>Tap the date</strong><span>Return to today and overview</span></div>
       </div>
     </section>
@@ -382,11 +384,18 @@
       <span>then <strong>Add to Home Screen</strong></span>
     </button>
 
-    <div class="navigation-controls" aria-label="Reader controls">
-      <button id="previous-control" data-event="PREV_DAY" type="button"><kbd aria-hidden="true">←</kbd><span>previous day</span></button>
-      <button id="center-control" data-event="FOCUS" type="button" aria-label="Enter focus mode"><kbd aria-hidden="true">↵</kbd><span>Focus</span></button>
-      <button id="next-control" data-event="NEXT_DAY" type="button"><kbd aria-hidden="true">→</kbd><span>next day</span></button>
-    </div>
+    <nav class="navigation-controls" aria-label="Reader controls">
+      <button id="previous-control" type="button" aria-label="Previous day" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="center-control" type="button" disabled>
+        <span>Tap to focus</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <button id="next-control" type="button" aria-label="Next day" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </nav>
   </section>
 
   <dialog class="onboarding-sheet" id="timed-office-onboarding" aria-labelledby="timed-office-onboarding-title" aria-describedby="timed-office-onboarding-description">

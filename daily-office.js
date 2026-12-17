@@ -340,10 +340,11 @@ export function selectAppointedPsalms(officeAppointment, date, service) {
 }
 
 function psalmBlocks(service, tokens, psalter) {
-  let psalms = PSALTER_INDEXES.get(psalter);
+  // Loading another day replaces the Psalm array on the same Psalter object.
+  let psalms = PSALTER_INDEXES.get(psalter.psalms);
   if (!psalms) {
     psalms = new Map(psalter.psalms.map(psalm => [psalm.number, psalm]));
-    PSALTER_INDEXES.set(psalter, psalms);
+    PSALTER_INDEXES.set(psalter.psalms, psalms);
   }
   const blocks = [];
   for (const token of tokens) {

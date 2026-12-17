@@ -3,7 +3,7 @@ import {
   structuralPageAnchor,
   validateOfficeDocument,
 } from "./office-document.js?v=0.3.171";
-import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.171";
+import { christmasEveningPsalms, lessonCitation, psalmChoices } from "./lectionary.js?v=0.3.171";
 
 const OFFICE_SOURCE = Object.freeze({
   morning: {
@@ -324,32 +324,19 @@ function invitatoryAntiphonBlock(riteTwo, context) {
 
 export function selectAppointedPsalms(officeAppointment, date, service) {
   const saturday = service === "evening" && christmasEveningPsalms(date);
-  const selections = saturday ? [{ raw: saturday }] : officeAppointment.psalms;
-  const tokens = [];
-  for (const selection of selections) {
-    const choices = selection.alternatives?.length
-      ? selection.alternatives
-      : [selection.appointed || selection.raw];
-    const chosen = psalmCitation(choices[rotationIndex(date, choices.length)])
-      .replace(/[\[\]]/g, "")
-      .replace(
-        /(\d+):(\d+)-(\d+)\)?\((\d+)(?:-(\d+))?\)(\d+)-(\d+)\)?/g,
-        (_, psalm, first, _requiredEnd, _optionalFirst, _optionalEnd, _continuationFirst, continuationEnd) => `${psalm}:${first}-${continuationEnd}`,
-      )
-      .replace(
-        /(\d+):(\d+)-(\d+)\((\d+)(?:-(\d+))?\)/g,
-        (_, psalm, first, _requiredEnd, optionalFirst, optionalEnd) => `${psalm}:${first}-${optionalEnd || optionalFirst}`,
-      );
-    const parsed = [...chosen.matchAll(/(\d+)(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\*?/g)]
-      .map(match => ({
-        number: Number(match[1]),
-        firstVerse: match[2] ? Number(match[2]) : null,
-        lastVerse: match[3] ? Number(match[3]) : match[2] ? Number(match[2]) : null,
-        invitatory: Boolean(selection.invitatory_marker && Number(match[1]) === 95),
-      }));
-    tokens.push(...parsed);
-  }
-  return tokens;
+  const selections = officeAppointment.psalms;
+  const choices = psalmChoices(saturday || selections.map(p => p.raw || p.appointed).join(", "));
+  const chosen = choices[rotationIndex(date, choices.length)]
+    // Include optional verses, even if the required section continues after them.
+    .replace(/(\d+:\d+-)\d+\((\d+)(?:-(\d+))?\)(?:\d+-(\d+))?/g,
+      (_, start, first, last, continuation) => start + (continuation || last || first));
+  return [...chosen.matchAll(/(\d+)(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?/g)]
+    .map(match => ({
+      number: Number(match[1]),
+      firstVerse: match[2] ? Number(match[2]) : null,
+      lastVerse: match[3] ? Number(match[3]) : match[2] ? Number(match[2]) : null,
+      invitatory: match[1] === "95" && selections.some(p => p.invitatory_marker),
+    }));
 }
 
 function psalmBlocks(service, tokens, psalter) {

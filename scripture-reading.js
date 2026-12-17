@@ -1,6 +1,6 @@
 import { editionForMode } from "./scripture-preference.js?v=0.3.171";
 import { resolveCitation, unavailableNote } from "./scripture-resolve.js?v=0.3.171";
-import { psalmCitation } from "./lectionary.js?v=0.3.171";
+import { psalmChoices } from "./lectionary.js?v=0.3.171";
 
 /** Unicode ellipsis used when a verse is split across pages. */
 export const VERSE_ELLIPSIS = "\u2026";
@@ -125,15 +125,31 @@ export function decorateScriptureVerses(verses) {
   return { verses: withChapterHeadings(verses), chapterHeadings: true };
 }
 
+// BCP Psalter boundaries that fall on different verse numbers in both
+// bundled Bibles. Keep the printed appointment in the overview and in Rite II.
+const BIBLE_PSALM_RANGES = {
+  "18:1-20": "18:1-19",
+  "18:21-50": "18:20-50",
+  "21:1-7(8-14)": "21:1-13",
+  "37:1-18": "37:1-17",
+  "37:19-42": "37:18-40",
+  "40:1-14(15-19)": "40:1-17",
+  "51:1-18(19-20)": "51:1-19",
+  "68:1-20(21-23)24-36": "68:1-35",
+  "69:1-23": "69:1-21",
+  "69:1-23(24-30)31-38": "69:1-36",
+  "109:1-4(5-19)20-30": "109:1-31",
+  "139:1-17(18-23)": "139:1-24",
+};
+
 /** Pick the first complete Psalm alternative for each office before splitting the list. */
 export function psalmTokensToCitation(tokens) {
   const raw = Array.isArray(tokens) ? tokens.join(", ") : String(tokens || "");
   return raw.split(/\n+/)
-    .map(line => psalmCitation(line).split(/\s+or\s+/i, 1)[0])
-    .flatMap(choice => choice.replace(/[\[\]]/g, "").split(/[,;]/))
+    .flatMap(line => psalmChoices(line)[0].split(/[,;]/))
     .map(part => part.trim())
     .filter(Boolean)
-    .map(part => "Psalm " + part)
+    .map(part => "Psalm " + (BIBLE_PSALM_RANGES[part] || part))
     .join("; ");
 }
 

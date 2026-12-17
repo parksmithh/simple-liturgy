@@ -164,11 +164,12 @@ function expandRange(pack, bookId, range) {
   let { startChapter, startVerse, endChapter, endVerse } = range;
   for (let chapter = startChapter; chapter <= endChapter; chapter += 1) {
     const nums = versesInChapter(pack, bookId, chapter);
-    if (nums.length === 0) continue;
+    if (!nums.length) return [];
     const from = chapter === startChapter ? startVerse : nums[0];
     const to = chapter === endChapter
       ? (endVerse == null ? nums[nums.length - 1] : endVerse)
       : nums[nums.length - 1];
+    if (from > nums.at(-1) || to < from) return [];
     for (const n of nums) {
       if (n < from || n > to) continue;
       const text = pack.books[bookId][chapter]?.[n] || pack.books[bookId][String(chapter)]?.[String(n)];
@@ -188,9 +189,13 @@ export function resolveCitation(citation, pack) {
   if (!normalized) return { ok: false, reason: MISS.EMPTY, citation: String(citation || "") };
   if (!pack?.books) return { ok: false, reason: MISS.PACK_UNAVAILABLE, citation: normalized };
 
+  // WEB places the concluding doxology at the end of chapter 14.
+  const lookup = normalized === "Romans 16:17–27" && pack.edition === "engwebp" && !pack.books.ROM?.[16]?.[25]
+    ? "Romans 16:17–24; 14:24–26"
+    : normalized;
   const verses = [];
   let context = {};
-  for (const part of citationParts(normalized)) {
+  for (const part of citationParts(lookup)) {
     const range = parseSegment(part, context);
     if (range.error || !pack.books[range.bookId]) {
       return { ok: false, reason: range.error || MISS.UNKNOWN_BOOK, citation: normalized, detail: range.book || part };

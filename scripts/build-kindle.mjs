@@ -158,7 +158,7 @@ function dailyPrayer(view, readPassage, icon, settings, kjv, document) {
     function formatted(passage) {
       const focus = isPsalm(key) ? "PS" : key;
       const show = scripturePageShowsCitation({ focus, chapterHeadings: passage?.chapterHeadings });
-      const heading = show ? `<h3 class="cite">${isPsalm(key) ? "Psalm " : ""}${escapeHtml(text)}</h3>` : "";
+      const heading = show ? `<h3 class="cite">${escapeHtml(citation)}</h3>` : "";
       return heading + (passage?.html || escapeHtml(unavailableNote()));
     }
     // A Traditional lesson often has the same reading as Simple. Keep just one

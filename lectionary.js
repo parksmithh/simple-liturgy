@@ -17,6 +17,11 @@ export function psalmCitation(value) {
     .replace(/\*+/g, "");
 }
 
+// A complete choice can span several comma-separated records, e.g. "34, 150, or 104".
+export function psalmChoices(value) {
+  return psalmCitation(value).replace(/[\[\]]/g, "").split(/,?\s+or\s+/i);
+}
+
 // The Christmas table's * and ** are Saturday evening substitutions.
 export function christmasEveningPsalms(date) {
   const day = date.slice(5);

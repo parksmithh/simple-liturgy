@@ -16,9 +16,10 @@ const FULL_OFFICE_CONTENT = [
   FULL_OFFICE_INDEX_URL,
   FULL_OFFICE_PACK_URL,
 ];
-const FULL_OFFICE_PATHS = new Set(FULL_OFFICE_CONTENT.map(
-  url => new URL(url, self.registration.scope).pathname,
-));
+const RELOADABLE_PATHS = new Set(
+  [...FULL_OFFICE_CONTENT, SCRIPTURE_WEB_URL, SCRIPTURE_KJV_URL]
+    .map(url => new URL(url, self.registration.scope).pathname),
+);
 const PACK_PATH = new URL(PACK_URL, self.registration.scope).pathname;
 const FULL_OFFICE_PACK_PATH = new URL(FULL_OFFICE_PACK_URL, self.registration.scope).pathname;
 const PACK_INDEX_PATH = new URL(PACK_INDEX_URL, self.registration.scope).pathname;
@@ -310,7 +311,7 @@ self.addEventListener("fetch", event => {
   }
 
   if (url.origin === self.location.origin
-    && FULL_OFFICE_PATHS.has(url.pathname)
+    && RELOADABLE_PATHS.has(url.pathname)
     && event.request.cache === "reload") {
     event.respondWith(fetchAndCache(event.request));
     return;

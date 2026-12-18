@@ -1,3 +1,4 @@
+import { scriptureStatus } from "./reader-rules.js?v=0.3.171";
 import { editionForMode } from "./scripture-preference.js?v=0.3.171";
 import { resolveCitation, unavailableNote } from "./scripture-resolve.js?v=0.3.171";
 import { psalmChoices } from "./lectionary.js?v=0.3.171";
@@ -277,7 +278,7 @@ export function scriptureLessonPages({
   if (!edition) return null;
   if (!pack) {
     return {
-      pages: [packFailed ? "Couldn’t load Scripture." : "Loading Scripture…"],
+      pages: [scriptureStatus(packFailed)],
       retryable: packFailed,
       verses: null,
       citation: String(citation || ""),

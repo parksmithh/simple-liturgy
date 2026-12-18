@@ -18,3 +18,11 @@ export function cutoffHour(traditional) {
 export function commonOffice(date, traditional) {
   return date.getHours() < cutoffHour(traditional) ? "morning" : "evening";
 }
+
+export function scriptureStatus(failed) {
+  return failed ? "Couldn’t load Scripture." : "Loading Scripture…";
+}
+
+export function unavailableNote() {
+  return "This passage is not in this translation.";
+}

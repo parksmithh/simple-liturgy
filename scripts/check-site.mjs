@@ -1008,11 +1008,12 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   const blocks = links.map(link => {
     const id = link.hash.slice(1);
     const psalm = id === "morning" || id === "evening";
-    const header = { style: {}, appendChild() {}, offsetHeight: 24 };
+    const header = { innerHTML: id, style: {}, appendChild() {}, offsetHeight: 24 };
     header.firstChild = { parentNode: header, innerHTML: id };
     const block = {
       clientWidth: 500, scrollWidth: psalm ? 1016 : 500, scrollHeight: 550, offsetTop: 100,
       children: [], style: {}, getBoundingClientRect: () => ({ left: 0 }), innerHTML: "WEB",
+      appendChild(node) { this.retry = node; },
       getElementsByTagName: () => [], getAttribute: () => psalm ? "web" : null,
     };
     elements[id] = { id, style: {}, offsetTop: 60, getElementsByTagName: tag => tag === "div" ? [block] : [header] };
@@ -1161,10 +1162,17 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     "return to the overview applies the new appointment");
   elements.menu.onclick();
   choose("kjv");
+  officeResponse = "malformed";
   elements["open-reader-button"].onclick();
   links[1].onclick();
   next.onclick();
-  assert(requests.join() === "2026-12-16.kjv.json" && elements.evening.className.includes("current")
+  for (const response of [{ date: "2026-12-15", readings: { evening: "stale" } }, { date: "2026-12-16", readings: {} }, null]) {
+    assert(blocks[2].innerHTML.includes("evening") && blocks[2].innerHTML.includes("Couldn’t load Scripture")
+      && blocks[2].retry, "invalid JSON, wrong date and absent slot preserve citation and retry");
+    officeResponse = response && JSON.stringify(response);
+    blocks[2].retry.onclick({});
+  }
+  assert(requests.length === 4 && requests.every(file => file === "2026-12-16.kjv.json") && elements.evening.className.includes("current")
     && blocks[2].innerHTML === "KJV", "KJV is scoped to the date and follows the new office at noon");
   window.innerHeight = 180;
   window.onresize();
@@ -2013,13 +2021,25 @@ await checkAsync("Psalm 50 distinguishes a slow or failed download from a missin
   assert(!recovered.includes("RETRY_SCRIPTURE"), "retry disappears after recovery");
 });
 
+await checkAsync("a wrong edition is retryable and cannot poison the requested pack", async () => {
+  let edition = "eng-kjv";
+  const loader = createScripturePackLoader({
+    urls: { engwebp: "web" },
+    fetchImpl: async () => Response.json({ schema: "scripture-pack-v1", edition, books: { PSA: {} } }),
+  });
+  const error = await loader.loadEdition("engwebp").catch(reason => reason);
+  assert(error instanceof Error && !loader.getCached("engwebp"), "reject a different translation");
+  edition = "engwebp";
+  assert((await loader.loadEdition("engwebp")).edition === edition, "retry restores the requested text");
+});
+
 await checkAsync("a stalled Scripture download times out and frees the request for retry", async () => {
   let attempts = 0;
   const loader = createScripturePackLoader({
     urls: { "eng-kjv": "kjv" },
     timeoutMs: 10,
     fetchImpl: async (_, { signal }) => {
-      if (++attempts > 1) return Response.json({ schema: "scripture-pack-v1", books: { PSA: { 50: { 1: "The mighty God" } } } });
+      if (++attempts > 1) return Response.json({ schema: "scripture-pack-v1", edition: "eng-kjv", books: { PSA: { 50: { 1: "The mighty God" } } } });
       return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
     },
   });
@@ -2046,7 +2066,7 @@ await checkAsync("a Scripture retry replaces a damaged offline copy", async () =
     },
     fetch: async () => {
       downloads += 1;
-      return Response.json({ schema: "scripture-pack-v1", books: { PSA: { 50: { 1: "The Mighty One" } } } });
+      return Response.json({ schema: "scripture-pack-v1", edition: "engwebp", books: { PSA: { 50: { 1: "The Mighty One" } } } });
     },
   });
   const loader = createScripturePackLoader({

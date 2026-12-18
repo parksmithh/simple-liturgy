@@ -1,4 +1,4 @@
-import { preferences as options, preference, commonOffice, cutoffHour } from "../reader-rules.js";
+import { preferences as options, preference, commonOffice, cutoffHour, scriptureStatus, unavailableNote } from "../reader-rules.js";
 
 // Keep the bookmark on /kindle/. Everything linked from here also works
 // without scripts, including the dated page we load into the reader.
@@ -193,7 +193,7 @@ import { preferences as options, preference, commonOffice, cutoffHour } from "..
     var parts = [];
     var section = -1;
     var text, stride, count, current, anchor, label, title;
-    var touch, touchTime, skipTap;
+    var touch, touchTime, skipTap, enterLast;
     var number = document.createElement("span");
     number.className = "number";
     number.setAttribute("aria-live", "polite");
@@ -236,7 +236,7 @@ import { preferences as options, preference, commonOffice, cutoffHour } from "..
 
     refreshKjv = function () {
       if (section >= 0 && prefs["scripture-mode"] === "kjv" && text && text.getAttribute("data-source") === "web") {
-        open(section);
+        open(section, enterLast);
       }
     };
 
@@ -249,11 +249,27 @@ import { preferences as options, preference, commonOffice, cutoffHour } from "..
       if (source === mode && !block.original) return block;
       if (!block.original) block.original = block.innerHTML;
       var verses = source === mode ? block.original : mode === "kjv" && kjv && kjv[service ? block.getAttribute("data-reading") : part.id];
-      if (!verses || typeof verses !== "string") {
-        var message = mode === "kjv" && loadingKjv ? "Loading KJV…" : "Only the citation is available for this reading.";
-        verses = '<h3 class="cite">' + part.getElementsByTagName("h3")[0].innerHTML + '</h3>' + message;
+      if (typeof verses === "string" && verses.trim()) {
+        block.innerHTML = verses;
+        return block;
       }
-      block.innerHTML = verses;
+      // The static page can fall back to a labeled KJV passage when WEB
+      // lacks it. Never present that text as the requested WEB edition.
+      var citation = part.getElementsByTagName("h3")[0].innerHTML;
+      var retry = mode === "kjv" && !loadingKjv;
+      block.innerHTML = '<h3 class="cite">' + citation + '</h3>' +
+        (mode === "web" ? unavailableNote() : scriptureStatus(retry));
+      if (retry) {
+        var button = document.createElement("button");
+        button.innerHTML = "Retry";
+        button.onclick = function (event) {
+          (event || window.event).cancelBubble = true;
+          kjv = null;
+          loadKjv();
+          if (loadingKjv) refreshKjv();
+        };
+        block.appendChild(button);
+      }
       return block;
     }
 
@@ -349,6 +365,7 @@ import { preferences as options, preference, commonOffice, cutoffHour } from "..
         return;
       }
       section = index;
+      enterLast = last;
       var part = parts[index];
       document.body.className = "paged reading";
       var header = part.getElementsByTagName("h2")[0];

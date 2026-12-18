@@ -50,6 +50,7 @@ const installDialog = document.querySelector("#install-dialog");
 const settingsPage = document.querySelector("#settings-page");
 const reader = document.querySelector(".reader");
 const deviceScreen = document.querySelector("#device-screen");
+const dayStatus = document.querySelector("#day-status");
 const themeControls = document.querySelectorAll('input[name="theme"]');
 const psalmControls = document.querySelectorAll('input[name="psalm-display"]');
 const scriptureControls = document.querySelectorAll('input[name="scripture-mode"]');
@@ -173,6 +174,7 @@ let suppressReadingTap = false;
 let lastFocusedHtml = null;
 let displayedDate = null;
 let pendingLastPage = null;
+let pendingDay = null;
 let prayerLayout = null;
 let lordsPrayerLayout = null;
 let timedOfficeLayout = null;
@@ -457,7 +459,7 @@ function beginFullOfficeHydration(today) {
 function prepareScheduledFullOffice(date = new Date()) {
   if (!isFullOfficeService(scheduleAt(date))) return;
   const today = localIsoDate(date);
-  ensureFullOfficeContentForDate(today).then(content => {
+  ensureFullOfficeContentForDate(dateWithOffset(today, state.offset)).then(content => {
     if (bundle && collects) render();
     if (!content) return;
     beginFullOfficeHydration(today);
@@ -524,6 +526,7 @@ function exitSimpleOfficePreview(now = new Date()) {
 
 function setSettingsOpen(open) {
   if (open) {
+    cancelDayChange();
     fullOfficePreviewController.cancel();
     if (fullOfficePreviewMarker !== localIsoDate()) exitFullOfficePreview();
     exitSimpleOfficePreview();
@@ -687,6 +690,7 @@ function resetForNewLocalDate(date = new Date()) {
   }
   const nextState = stateAfterDateChange(state, activeLocalDate, currentDate);
   if (nextState === state) return false;
+  cancelDayChange();
   activeLocalDate = currentDate;
   state = nextState;
   invalidateLayouts();
@@ -1410,7 +1414,13 @@ function render({ previousTimedOfficePages = null } = {}) {
   paint(view);
 }
 
+function cancelDayChange() {
+  pendingDay = null;
+  dayStatus.hidden = true;
+}
+
 function dispatch(event, section) {
+  cancelDayChange();
   if (!bundle || !collects) return;
   if (event === "TODAY") {
     exitFullOfficePreview();
@@ -1429,35 +1439,41 @@ function dispatch(event, section) {
     focusOrder: view.focusOrder,
   });
   if (nextState === state) return;
-  state = nextState;
-  // Keep the direction until a delayed lesson can be measured. Each
-  // navigation produces a new state, so a later tap cancels this request.
-  pendingLastPage = event === "PREV_READING" && state.focus !== view.focus ? state : null;
-  const targetDate = dateWithOffset(localIsoDate(), state.offset);
+  const targetDate = dateWithOffset(localIsoDate(), nextState.offset);
   const requestedService = requestedServiceAt();
   const needsReadings = !bundle.dates.has(targetDate);
   const needsFullOffice = isFullOfficeService(requestedService) && !hasFullOfficeDate(targetDate);
   if (needsReadings || needsFullOffice) {
-    const targetBundle = bundle;
-    const targetOffset = state.offset;
-    screen.textContent = needsFullOffice ? "Loading Daily Office…" : "Loading readings…";
+    // Keep the visible date usable. A subsequent action supersedes this load.
+    pendingDay = nextState;
+    dayStatus.textContent = "Loading " + targetDate + "…";
+    dayStatus.hidden = false;
     Promise.all([
       needsReadings ? readingPackLoader.loadDay(targetDate) : null,
       needsFullOffice ? ensureFullOfficeContentForDate(targetDate) : fullOfficeContent,
     ])
       .then(([partial, content]) => {
-        if (bundle !== targetBundle) return;
+        if (pendingDay !== nextState) return;
         if (partial) mergeReadingBundle(bundle, partial);
-        if (needsFullOffice && !content) {
-          throw fullOfficeError || new Error(`Daily Office for ${targetDate} is unavailable`);
-        }
-        if (state.offset === targetOffset) render();
+        if (needsFullOffice && !content) throw new Error("Office unavailable");
+        cancelDayChange();
+        state = nextState;
+        render();
       })
-      .catch(error => {
-        if (bundle === targetBundle && state.offset === targetOffset) showLoadError(error);
+      .catch(() => {
+        if (pendingDay !== nextState) return;
+        pendingDay = null;
+        dayStatus.textContent = "Couldn’t load " + targetDate + ". ";
+        const retry = document.createElement("button");
+        retry.textContent = "Retry";
+        retry.onclick = () => dispatch(event, section);
+        dayStatus.appendChild(retry);
       });
     return;
   }
+  state = nextState;
+  // Each navigation supersedes any delayed reverse entry.
+  pendingLastPage = event === "PREV_READING" && state.focus !== view.focus ? state : null;
   render();
 }
 
@@ -1649,6 +1665,7 @@ deviceScreen.addEventListener("click", event => {
   if (decision.action === "SWITCH_OFFICE") {
     const office = control.dataset.office;
     if (!isFullOfficeService(office) || office === activeService) return;
+    cancelDayChange();
     setFullOfficePreview(office);
     render();
     return;

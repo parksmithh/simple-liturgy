@@ -217,6 +217,4 @@ export function resolveCitation(citation, pack) {
   return { ok: true, verses, citation: normalized };
 }
 
-export function unavailableNote() {
-  return "This passage is not in this translation.";
-}
+export { unavailableNote } from "./reader-rules.js?v=0.3.171";

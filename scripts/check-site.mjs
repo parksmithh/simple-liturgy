@@ -355,6 +355,8 @@ const versionedTextFiles = [
   ...jsFiles,
 ];
 
+await checkAsync("first open and worker handoff", () => import("./check-first-open.mjs"));
+
 check("production channel is locked", () => {
   assert(APP_CHANNEL === "production", `APP_CHANNEL must be production, got ${APP_CHANNEL}`);
   assert(/^\d+\.\d+\.\d+$/.test(APP_VERSION), `APP_VERSION must be semver, got ${APP_VERSION}`);

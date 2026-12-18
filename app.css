@@ -832,3 +832,81 @@ dialog button { width: 100%; border: 1px solid var(--dialog-border); border-radi
 @media (prefers-reduced-motion: reduce) {
   .full-office-loading-bar::after { display: none; animation: none; }
 }
+
+/* A single scrolling page keeps the actions reachable at large text sizes. */
+#first-open {
+  width: min(31rem, 94vw);
+  max-width: calc(100vw - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: calc(100dvh - 1.5rem - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--paper);
+  font: 1.125rem/1.4 var(--font-family-display);
+  overflow-wrap: anywhere;
+}
+#first-open::backdrop { background: var(--app-background-deep); }
+#first-open form { padding: .75rem clamp(1rem, 5vw, 2rem) 1.5rem; }
+#first-open header, #first-open footer { display: flex; align-items: center; gap: 1rem; }
+#first-open header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  font: bold .8125rem var(--font-family-ui);
+  color: var(--eyebrow);
+}
+#first-open footer { margin-top: 1.5rem; flex-wrap: wrap; }
+#first-open button {
+  width: auto;
+  min-height: 2.875rem;
+  font: bold 1rem var(--font-family-display);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+#first-open [data-skip] { padding-right: 0; padding-left: 1rem; }
+#first-open [type="submit"] { flex: 1 1 9rem; background: var(--red); color: var(--paper); }
+#first-open :is(button, input):focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+#first-open h2 {
+  margin: 1.25rem 0 1rem;
+  font: bold 1.75rem/1.1 var(--font-family-display);
+  text-wrap: balance;
+  outline: none;
+}
+#first-open p { margin: 0 0 1rem; line-height: 1.4; }
+#first-open .setup-intro { text-align: center; font-size: 1.25rem; text-wrap: pretty; }
+#first-open .setup-intro h2 { font-size: 2.125rem; }
+#first-open svg {
+  display: block;
+  width: 10rem;
+  max-width: 70%;
+  margin: 2rem auto 1.5rem;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+#first-open .setup-rays { stroke: var(--red); }
+#first-open fieldset { padding: 0; border: none; margin: 0; min-width: 0; }
+#first-open legend { font-weight: bold; padding: 1rem 0 .5rem; }
+#first-open label {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+}
+#first-open label + label { margin-top: .5rem; }
+#first-open label:has(:checked) {
+  border-color: var(--control-selected-border);
+  box-shadow: inset 0 0 0 1px var(--control-selected-border);
+  background: var(--control);
+}
+#first-open input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--red); }
+#first-open small { display: block; font: 1rem/1.35 var(--font-family-display); color: var(--eyebrow); }
+#first-open .setup-psalms small { margin-top: .625rem; }
+#first-open [data-summary] { margin: 1rem 0 .5rem; border-left: 3px solid var(--red); padding-left: .875rem; }

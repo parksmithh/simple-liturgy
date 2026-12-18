@@ -1,5 +1,6 @@
 import { preferences } from "./reader-rules.js?v=0.3.171";
 import { PRAYER_TIME_OPTIONS } from "./prayer-calendar.js?v=0.3.171";
+import { scheduledServiceAt } from "./office-schedule.js?v=0.3.171";
 
 const KEY = "simple-liturgy.first-open";
 const readerKeys = [
@@ -72,4 +73,98 @@ export function startFirstOpen({ storage, session, controlled, stamp = null, sho
 
   save();
   return { draft, save, finish };
+}
+
+export function prayerSummary(draft, now) {
+  const service = scheduledServiceAt(now, draft);
+  const readings = draft.scripture === "off" ? "Bible references" : draft.scripture.toUpperCase() + " readings";
+  if (service === "daily") return `You’ll open Simple Prayer with ${readings}.`;
+  if (service === "morning" || service === "evening") {
+    return `You’ll open Traditional ${service === "morning" ? "Morning" : "Evening"} Prayer with ${readings}.`;
+  }
+  const current = service === "compline" ? "Compline" : "Noonday Prayer";
+  const usual = draft.format === "full" ? "Traditional Morning and Evening Prayer" : "Simple Prayer";
+  return `You’ll open ${current} now. Your usual service is ${usual} with ${readings}.`;
+}
+
+export function offerFirstOpen({ storage, session, worker, onExit }) {
+  const dialog = document.querySelector("#first-open");
+  const visit = startFirstOpen({
+    storage, session,
+    controlled: worker?.controller?.scriptURL === new URL("./service-worker.js", location.href).href,
+    stamp: new URL(location.href).searchParams.get("staging-shell"),
+    show: () => dialog.showModal(),
+  });
+  const { draft } = visit;
+  if (!draft) {
+    if (dialog?.open) dialog.close();
+    return visit;
+  }
+
+  const panels = [...dialog.querySelectorAll("section")];
+  const back = dialog.querySelector("[data-back]");
+  const next = dialog.querySelector('[type="submit"]');
+  const summary = dialog.querySelector("[data-summary]");
+  const progress = dialog.querySelector("#setup-progress");
+  const field = input => input.name.slice("setup-".length);
+  for (const input of dialog.querySelectorAll("input")) {
+    const choice = draft[field(input)];
+    input.checked = input.type === "checkbox" ? choice : input.value === choice;
+  }
+
+  function refresh(now = new Date()) {
+    if (draft.step !== 5 || !dialog.open) return;
+    const text = prayerSummary(draft, now);
+    if (summary.textContent !== text) summary.textContent = text;
+  }
+
+  function updateChoices() {
+    const simple = draft.format === "simple";
+    dialog.querySelector(".setup-psalms").hidden = !simple;
+    dialog.querySelector("[data-scripture-note]").textContent = simple
+      ? "In Simple Prayer, this choice applies to Bible readings and Psalms."
+      : "In Traditional Prayer, this choice applies to Bible readings. The Psalms come from the prayer book.";
+    refresh();
+    visit.save();
+  }
+
+  function display(step) {
+    draft.step = step;
+    progress.textContent = `Step ${step} of ${panels.length}`;
+    panels.forEach((panel, index) => { panel.hidden = index !== step - 1; });
+    back.hidden = step === 1;
+    next.textContent = step === 5 ? "Begin prayer" : step === 2 ? "Choose how to pray" : "Continue";
+    updateChoices();
+    panels[step - 1].querySelector("h2").focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  }
+
+  const handoff = () => visit.save(true);
+  worker?.addEventListener("controllerchange", handoff);
+  function exit(completed) {
+    if (!dialog.open) return;
+    worker?.removeEventListener("controllerchange", handoff);
+    const current = visit.finish(completed);
+    dialog.close();
+    if (!current) location.reload();
+    else onExit(completed ? draft : null);
+  }
+
+  dialog.addEventListener("change", ({ target }) => {
+    draft[field(target)] = target.type === "checkbox" ? target.checked : target.value;
+    updateChoices();
+  });
+  dialog.addEventListener("submit", event => {
+    event.preventDefault();
+    if (draft.step === panels.length) exit(true);
+    else display(draft.step + 1);
+  });
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    exit(false);
+  });
+  back.addEventListener("click", () => display(draft.step - 1));
+  dialog.querySelector("[data-skip]").addEventListener("click", () => exit(false));
+  display(draft.step);
+  return { refresh };
 }

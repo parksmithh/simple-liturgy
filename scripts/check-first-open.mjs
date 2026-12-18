@@ -61,3 +61,12 @@ for (const handoff of ["controller", "stamp", "bad step", "bad choice", "differe
   storage.setItem("simple-liturgy.scripture", "web");
   assert.equal(first.finish(true), false, "a newer preference wins");
 }
+
+const { prayerSummary } = await import("../first-open.js");
+const choices = { format: "full", scripture: "web", noondayEnabled: false, complineEnabled: true };
+const at = hour => new Date(2026, 11, 18, hour);
+assert.match(prayerSummary(choices, at(20)), /Evening Prayer.*WEB/);
+assert.match(prayerSummary(choices, at(21)), /Compline.*Traditional.*WEB/);
+assert.match(prayerSummary(choices, at(4)), /Morning Prayer.*WEB/);
+assert.match(prayerSummary({ ...choices, format: "simple", scripture: "kjv" }, at(8)), /Simple Prayer.*KJV/);
+assert.match(prayerSummary({ ...choices, scripture: "off", noondayEnabled: true }, at(10)), /Noonday Prayer.*references/);

@@ -36,6 +36,7 @@ const SHELL = [
   "./design-tokens.css?v=0.3.171",
   "./app.css?v=0.3.171",
   "./app.js?v=0.3.171",
+  "./first-open.js?v=0.3.171",
   "./analytics.js?v=0.3.171",
   "./bookmark-engine.js?v=0.3.171",
   "./boundary-timer.js?v=0.3.171",

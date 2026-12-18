@@ -53,6 +53,8 @@ const REQUIRED_HTML_IDS = [
   "center-control",
   "next-control",
   "timed-office-onboarding",
+  "first-open",
+  "setup-progress",
   "scripture-settings",
   "scripture-settings-title",
 ];
@@ -68,6 +70,7 @@ const SMOKE_PATHS = [
   "/service-worker.js",
   "/version.js",
   "/app.js",
+  "/first-open.js",
   "/app.css",
   "/design-tokens.css",
   "/icon.svg",

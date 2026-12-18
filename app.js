@@ -1,4 +1,5 @@
 import { holdDelay, moved } from "./reader-rules.js?v=0.3.171";
+import { offerFirstOpen } from "./first-open.js?v=0.3.171";
 import { initializeAnalytics } from "./analytics.js?v=0.3.171";
 import { controlModel, createState, dateWithOffset, focusPageCounts, focusSwipeEvent, handle, keyboardEvent, LORDS_PRAYER_TEXT, model, numberedLiturgicalTextHtml, paginatePrayerByFit, paginateTimedOfficeByFit, parseBundle, parseCollects, prayerAvailableHeight, prayerLineationHtml, remapFocusPageAfterLayout, resolvePrayer, screenClickDecision, screenHtml, scriptureCitationPresentation, stateAfterDateChange, stateForDate, swipeEvent, timedOfficeAvailableHeight, timedOfficeTextHtml, upcomingFeastDays, usesNumberedVerseLayout } from "./bookmark-engine.js?v=0.3.171";
 import { bindComplinePreference, complinePreviewMarkerAt, complinePreviewRelation, createComplineBoundaryTimer, initializeComplinePreference, refreshComplinePreview, setComplineEnabled, shouldShowComplinePreview } from "./compline-preference.js?v=0.3.171";
@@ -9,8 +10,8 @@ import { createFullOfficePreviewController, fullOfficeLoadingHtml, fullOfficeLoa
 import { bindNoondayPreference, createNoondayBoundaryTimer, initializeNoondayPreference, noondayPreviewMarkerAt, noondayPreviewRelation, refreshNoondayPreview, setNoondayEnabled, shouldShowNoondayPreview } from "./noonday-preference.js?v=0.3.171";
 import { localIsoDate, officePeriodAt, scheduledServiceAt, timedOfficePreviewToExit } from "./office-schedule.js?v=0.3.171";
 import { calendarEventIconAssetPath, liturgicalColor, paintPixelArtStack } from "./pixel-art.js?v=0.3.171";
-import { bindPrayerFormatPreference, initializePrayerFormatPreference } from "./prayer-format-preference.js?v=0.3.171";
-import { bindPsalmPreference, createPsalmBoundaryTimer, initializePsalmPreference, psalmOfficeAt, refreshPsalmDisplay } from "./psalm-preference.js?v=0.3.171";
+import { bindPrayerFormatPreference, initializePrayerFormatPreference, setPrayerFormat } from "./prayer-format-preference.js?v=0.3.171";
+import { bindPsalmPreference, createPsalmBoundaryTimer, initializePsalmPreference, psalmOfficeAt, refreshPsalmDisplay, setPsalmDisplayMode } from "./psalm-preference.js?v=0.3.171";
 import { bindPrayerReminderSettings } from "./prayer-calendar.js?v=0.3.171";
 import { createReadingPackLoader, loadAroundToday, mergeReadingBundle } from "./reading-pack-loader.js?v=0.3.171";
 import { createScripturePackLoader } from "./scripture-pack-loader.js?v=0.3.171";
@@ -18,6 +19,7 @@ import {
   bindScripturePreference,
   editionForMode,
   initializeScripturePreference,
+  setScriptureMode,
 } from "./scripture-preference.js?v=0.3.171";
 import {
   applyScriptureToSimpleView,
@@ -87,6 +89,7 @@ const canonicalUrl = document.querySelector('link[rel="canonical"]')?.href || wi
 function browserStorage(name) {
   const fallback = new Map();
   return {
+    hasTemporaryChoices: () => fallback.size > 0,
     getItem(key) {
       if (fallback.has(key)) return fallback.get(key);
       try { return window[name].getItem(key); } catch { return null; }
@@ -102,12 +105,25 @@ function browserStorage(name) {
   };
 }
 // Analytics and reminders distinguish a temporary choice from a saved one.
-const persistentStore = {
-  getItem: key => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-};
+function directStorage(name) {
+  return {
+    getItem: key => window[name].getItem(key),
+    setItem: (key, value) => window[name].setItem(key, value),
+    removeItem: key => window[name].removeItem(key),
+  };
+}
+const persistentStore = directStorage("localStorage");
 const localStore = browserStorage("localStorage");
 const sessionStore = browserStorage("sessionStorage");
+const setupPage = document.querySelector("main#first-open");
+const setup = offerFirstOpen({
+  storage: persistentStore,
+  page: setupPage,
+  session: directStorage("sessionStorage"),
+  worker: navigator.serviceWorker,
+  onExit: finishSetup,
+});
+reader.hidden = setupPage?.hidden === false;
 const prayerSchedule = bindPrayerReminderSettings({
   controls: prayerReminderControls,
   button: createPrayerRemindersButton,
@@ -155,7 +171,7 @@ function kickIosPwaTopBlur() {
 const installTooltipMedia = window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse)");
 let installTooltipDismissed = sessionStore.getItem(INSTALL_TOOLTIP_SESSION_KEY) === "true";
 function syncInstallTooltip() {
-  document.documentElement.classList.toggle("install-tooltip-active", !installedPwa && installTooltipMedia.matches && !installTooltipDismissed);
+  document.documentElement.classList.toggle("install-tooltip-active", setupPage?.hidden !== false && !installedPwa && installTooltipMedia.matches && !installTooltipDismissed);
 }
 syncInstallTooltip();
 const previousControl = document.querySelector("#previous-control");
@@ -320,13 +336,13 @@ const timedOfficeOnboarding = createTimedOfficeOnboardingController({
   document,
   storage: sessionStore,
   getEnabled: office => office === "noonday" ? noondayEnabled : complineEnabled,
-  canOfferAutomatically: () => settingsPage.hidden && !fullOfficePreview && !simpleOfficePreview && !noondayPreview && !complinePreview,
+  canOfferAutomatically: () => setup.legacy && settingsPage.hidden && !fullOfficePreview && !simpleOfficePreview && !noondayPreview && !complinePreview,
   enableOffice: enableTimedOffice,
 });
 let initialTimedOfficeOfferConsumed = false;
 
 function offerInitialTimedOfficeOnboarding() {
-  if (initialTimedOfficeOfferConsumed) return false;
+  if (!setup.legacy || initialTimedOfficeOfferConsumed) return false;
   initialTimedOfficeOfferConsumed = true;
   return timedOfficeOnboarding.offerAutomatic(initialServiceTime);
 }
@@ -448,8 +464,8 @@ function beginFullOfficeHydration(today) {
   return fullOfficeHydration;
 }
 
-function prepareScheduledFullOffice(date = new Date()) {
-  if (!isFullOfficeService(scheduleAt(date))) return;
+function prepareFullOffice(date = new Date()) {
+  if (prayerFormat !== "full") return;
   const today = localIsoDate(date);
   ensureFullOfficeContentForDate(dateWithOffset(today, state.offset)).then(content => {
     if (bundle && collects) render();
@@ -543,7 +559,7 @@ function setSettingsOpen(open) {
 }
 
 syncPrayerFormatStatus();
-prepareScheduledFullOffice(initialServiceTime);
+prepareFullOffice(initialServiceTime);
 
 const feastDateFormatter = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
@@ -1611,7 +1627,7 @@ function hasReadingSelection() {
 }
 
 window.addEventListener("keydown", event => {
-  if (!settingsPage.hidden || !bundle || !collects || reader.classList.contains("full-office-loading-active") || installDialog.open || timedOfficeOnboarding.isOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (reader.hidden || !bundle || !collects || reader.classList.contains("full-office-loading-active") || installDialog.open || timedOfficeOnboarding.isOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
   if (event.key === "Enter" && event.target instanceof Element && event.target.closest("button, a")) return;
   if (hasReadingSelection() || event.shiftKey) return;
@@ -1817,12 +1833,12 @@ function applyPrayerFormat(format, now = new Date()) {
   fullOfficeDocumentCache.clear();
   syncPrayerFormatStatus();
   const nextService = scheduleAt(now);
-  if (isFullOfficeService(nextService)) prepareScheduledFullOffice(now);
+  prepareFullOffice(now);
   activateService(serviceWithContentFallback(nextService, localIsoDate(now)));
   if (bundle && collects) render();
 }
 
-function applyTimedOfficePreference(office, enabled, now = new Date()) {
+function updateTimedOffice(office, enabled, now) {
   if (office === "noonday") {
     noondayEnabled = Boolean(enabled);
     prayerSchedule.setNoondayEnabled(noondayEnabled);
@@ -1832,8 +1848,37 @@ function applyTimedOfficePreference(office, enabled, now = new Date()) {
     prayerSchedule.setComplineEnabled(complineEnabled);
     syncComplinePreviewButton(now);
   }
+}
+
+function finishSetup(draft) {
+  reader.hidden = false;
+  const now = new Date();
+  if (draft) {
+    const format = setPrayerFormat(prayerFormatContext, draft.format);
+    if (format === "simple") psalmDisplayMode = setPsalmDisplayMode(psalmContext, draft.psalms);
+    activePsalmOffice = null;
+    scriptureMode = setScriptureMode(scriptureContext, draft.scripture);
+    updateTimedOffice("noonday", setNoondayEnabled(noondayContext, draft.noondayEnabled), now);
+    updateTimedOffice("compline", setComplineEnabled(complineContext, draft.complineEnabled), now);
+    resetForNewLocalDate(now);
+    rescheduleTimeBoundaries(now);
+    loadSelectedScripture();
+    applyPrayerFormat(format, now);
+    if (localStore.hasTemporaryChoices()) {
+      dayStatus.textContent = "Some choices could only be saved for this visit.";
+      dayStatus.hidden = false;
+    }
+  } else {
+    refreshAt(now);
+  }
+  syncInstallTooltip();
+  readerMenu.focus({ preventScroll: true });
+}
+
+function applyTimedOfficePreference(office, enabled, now = new Date()) {
+  updateTimedOffice(office, enabled, now);
   const nextService = scheduleAt(now);
-  if (isFullOfficeService(nextService)) prepareScheduledFullOffice(now);
+  if (isFullOfficeService(nextService)) prepareFullOffice(now);
   activateService(serviceWithContentFallback(nextService, localIsoDate(now)));
   if (bundle && collects) render();
 }
@@ -1939,6 +1984,7 @@ function rescheduleTimeBoundaries(date) {
   complineBoundary.reschedule(date);
 }
 function refreshAt(date, rescheduleTimer = true) {
+  setup.refresh?.(date);
   syncNoondayPreviewButton(date);
   syncComplinePreviewButton(date);
   if (readingCommonOffice(date)) {
@@ -1946,7 +1992,7 @@ function refreshAt(date, rescheduleTimer = true) {
     return;
   }
   const scheduledService = scheduleAt(date);
-  if (isFullOfficeService(scheduledService)) prepareScheduledFullOffice(date);
+  if (isFullOfficeService(scheduledService)) prepareFullOffice(date);
   if (fullOfficePreview || simpleOfficePreview) {
     const marker = fullOfficePreviewMarker || simpleOfficePreviewMarker;
     const previewExpired = marker !== fullOfficeMarkerAt(date) && marker !== localIsoDate(date);

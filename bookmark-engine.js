@@ -1,3 +1,4 @@
+import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.171";
 import {
   DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
   PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
@@ -322,34 +323,15 @@ export function lessonValues(lessons = [], readingKey) {
   return values;
 }
 
-function focusTargets(focusOrder = DAILY_FOCUS_ORDER, pageCounts = {}) {
-  const targets = [];
-  for (const focus of focusOrder) {
-    const pageCount = Math.max(1, pageCounts[focus] || 0);
-    for (let page = 0; page < pageCount; page += 1) targets.push({ focus, focusPage: page });
-  }
-  return targets;
-}
-
-function moveFocus(next, direction, context = {}, exitAtEnd = true) {
-  const focusOrder = Array.isArray(context.focusOrder) && context.focusOrder.length > 0
-    ? context.focusOrder
-    : DAILY_FOCUS_ORDER;
-  const targets = focusTargets(focusOrder, context.focusPageCounts);
-  const index = targets.findIndex(target => target.focus === next.focus && target.focusPage === (next.focusPage || 0));
-  if (index === -1) return false;
-  const targetIndex = index + direction;
-  if (targetIndex < 0) return false;
-  if (targetIndex >= targets.length) {
-    if (exitAtEnd) {
-      next.focus = null;
-      next.focusPage = 0;
-    }
-    return exitAtEnd;
-  }
-  const target = targets[targetIndex];
-  next.focus = target.focus;
-  next.focusPage = target.focusPage;
+function moveFocus(next, direction, context, exitAtEnd = true) {
+  const order = context.focusOrder?.length ? context.focusOrder : DAILY_FOCUS_ORDER;
+  const section = order.indexOf(next.focus);
+  if (section < 0) return false;
+  const pages = focus => Math.max(1, context.focusPageCounts?.[focus] || 1);
+  const target = pageTurn(section, order.length, next.focusPage || 0, pages(next.focus), direction);
+  if (target.section < 0 && !exitAtEnd) return false;
+  next.focus = order[target.section] || null;
+  next.focusPage = target.last ? pages(next.focus) - 1 : target.page;
   return true;
 }
 
@@ -364,11 +346,7 @@ export function handle(state, event, context = {}) {
     next.focus = null;
     next.focusPage = 0;
   } else if (event === "NEXT_READING" || event === "PREV_READING") {
-    const firstSection = context.focusOrder?.[0] || DAILY_FOCUS_ORDER[0];
-    if (event === "PREV_READING" && next.focus === firstSection && (next.focusPage || 0) === 0) {
-      next.focus = null;
-      next.focusPage = 0;
-    } else if (!moveFocus(next, event === "NEXT_READING" ? 1 : -1, context)) return state;
+    if (!moveFocus(next, event === "NEXT_READING" ? 1 : -1, context)) return state;
   }
   else if (event === "OPEN_SECTION") {
     if (!context.focusOrder?.includes(context.section)) return state;
@@ -423,11 +401,9 @@ export function controlModel(view) {
   ];
 }
 
-export function swipeEvent(startX, endX, startY = 0, endY = 0, minimumDistance = 48) {
-  const horizontalDistance = endX - startX;
-  const verticalDistance = endY - startY;
-  if (Math.abs(horizontalDistance) < minimumDistance || Math.abs(horizontalDistance) <= Math.abs(verticalDistance)) return null;
-  return horizontalDistance < 0 ? "NEXT_DAY" : "PREV_DAY";
+export function swipeEvent(startX, endX, startY = 0, endY = 0, minimumDistance) {
+  const direction = swipeDirection(endX - startX, endY - startY, minimumDistance);
+  return direction ? direction > 0 ? "NEXT_DAY" : "PREV_DAY" : null;
 }
 
 export function focusSwipeEvent(focus, swipe) {

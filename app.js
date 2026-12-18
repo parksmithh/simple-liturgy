@@ -1,3 +1,4 @@
+import { holdDelay, moved } from "./reader-rules.js?v=0.3.171";
 import { initializeAnalytics } from "./analytics.js?v=0.3.171";
 import { controlModel, createState, dateWithOffset, focusPageCounts, focusSwipeEvent, handle, keyboardEvent, LORDS_PRAYER_TEXT, model, numberedLiturgicalTextHtml, paginatePrayerByFit, paginateTimedOfficeByFit, parseBundle, parseCollects, prayerAvailableHeight, prayerLineationHtml, remapFocusPageAfterLayout, resolvePrayer, screenClickDecision, screenHtml, scriptureCitationPresentation, stateAfterDateChange, stateForDate, swipeEvent, timedOfficeAvailableHeight, timedOfficeTextHtml, upcomingFeastDays, usesNumberedVerseLayout } from "./bookmark-engine.js?v=0.3.171";
 import { bindComplinePreference, complinePreviewMarkerAt, complinePreviewRelation, createComplineBoundaryTimer, initializeComplinePreference, refreshComplinePreview, setComplineEnabled, shouldShowComplinePreview } from "./compline-preference.js?v=0.3.171";
@@ -1685,13 +1686,13 @@ deviceScreen.addEventListener("pointerup", event => {
   const start = pointerStart;
   pointerStart = null;
   // The browser owns a long press, a selection drag, and its dismissal tap.
-  if (suppressReadingTap || hasReadingSelection() || event.timeStamp - start.time >= 450) {
+  if (suppressReadingTap || hasReadingSelection() || event.timeStamp - start.time >= holdDelay) {
     suppressReadingTap = true;
     return;
   }
   const swipe = swipeEvent(start.x, event.clientX, start.y, event.clientY);
+  suppressReadingTap = moved(event.clientX - start.x, event.clientY - start.y);
   if (!swipe) return;
-  suppressReadingTap = true;
   dispatch(focusSwipeEvent(state.focus, swipe));
 });
 

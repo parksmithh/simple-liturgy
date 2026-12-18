@@ -26,3 +26,24 @@ export function scriptureStatus(failed) {
 export function unavailableNote() {
   return "This passage is not in this translation.";
 }
+
+// Each renderer measures its own pages. A reverse entry is resolved after
+// the destination has been laid out, including when its verses arrive late.
+export function pageTurn(section, sections, page, pages, direction) {
+  var next = page + direction;
+  if (next >= 0 && next < pages) return { section: section, page: next };
+  var target = section + direction;
+  if (target < 0 || target >= sections) return { section: -1, page: 0 };
+  return { section: target, page: 0, last: direction < 0 };
+}
+
+export var holdDelay = 450;
+
+export function swipeDirection(dx, dy, minimum) {
+  if (Math.abs(dx) < (minimum == null ? 48 : minimum) || Math.abs(dx) <= Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
+export function moved(dx, dy) {
+  return Math.abs(dx) >= 12 || Math.abs(dy) >= 12;
+}

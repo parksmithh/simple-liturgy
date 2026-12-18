@@ -1120,6 +1120,7 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     if (!prevented && target.onclick) target.onclick(start);
     return prevented;
   }
+  assert(!gesture(150, -60, null, psalm, 120) && blocks[1].scrollLeft === 0, "vertical scrolling ignores a trailing click");
   assert(!gesture(900, 0) && blocks[1].scrollLeft === 0, "a long press cannot turn the page on release");
   assert(!gesture(900, -90) && blocks[1].scrollLeft === 0, "a hold and drag is not a swipe");
   const selection = {
@@ -1380,6 +1381,11 @@ check("back into an unmeasured canticle uses its last fitted page", () => {
 });
 
 check("reader navigation helpers still map gestures", () => {
+  const order = { focusOrder: ["first", "last"], focusPageCounts: { first: 3 } };
+  const previous = handle({ focus: "last", focusPage: 0 }, "PREV_READING", order);
+  assert(previous.focus === "first" && previous.focusPage === 2, "reverse entry starts at the last page");
+  assert(!handle({ focus: "first", focusPage: 0 }, "PREV_READING", order).focus, "back from first exits");
+  assert(!handle({ focus: "last", focusPage: 0 }, "NEXT_READING", order).focus, "forward from last exits");
   assert(swipeEvent(200, 80) === "NEXT_DAY", "swipe left should advance");
   assert(swipeEvent(80, 200) === "PREV_DAY", "swipe right should go back");
   assert(keyboardEvent(null, "ArrowRight") === "NEXT_DAY", "right arrow");

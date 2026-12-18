@@ -1,4 +1,4 @@
-import { preferences as options, preference, commonOffice, cutoffHour, scriptureStatus, unavailableNote } from "../reader-rules.js";
+import { preferences as options, preference, commonOffice, cutoffHour, scriptureStatus, unavailableNote, pageTurn, swipeDirection, holdDelay, moved } from "../reader-rules.js";
 
 // Keep the bookmark on /kindle/. Everything linked from here also works
 // without scripts, including the dated page we load into the reader.
@@ -378,9 +378,9 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
     }
 
     function turn(direction) {
-      var next = current + direction;
-      if (next < 0 || next >= count) open(section + direction, direction < 0);
-      else showPage(next);
+      var target = pageTurn(section, parts.length, current, count, direction);
+      if (target.section === section) showPage(target.page);
+      else open(target.section, target.last);
     }
 
     function activeSelection() {
@@ -429,15 +429,17 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
         skipTap = true;
         return;
       }
-      if (event.timeStamp - touchTime >= 450) {
+      if (event.timeStamp - touchTime >= holdDelay) {
         skipTap = true;
-        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) selectWord(touch.clientX, touch.clientY);
+        if (!moved(dx, dy)) selectWord(touch.clientX, touch.clientY);
         return;
       }
-      if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
+      var direction = swipeDirection(dx, dy);
+      skipTap = moved(dx, dy);
+      if (!direction) return;
       if (event.cancelable !== false && event.preventDefault) event.preventDefault();
-      if (section >= 0) return turn(dx < 0 ? 1 : -1);
-      var date = overview.getAttribute(dx < 0 ? "data-next" : "data-prev");
+      if (section >= 0) return turn(direction);
+      var date = overview.getAttribute(direction > 0 ? "data-next" : "data-prev");
       if (date) loadOffice(service || "", manual, null, date);
     }
     function start() {

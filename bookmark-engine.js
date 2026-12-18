@@ -1,3 +1,9 @@
+import {
+  DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
+  PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
+  prayerHeading, scriptureKeyForNormalizedCitation, simpleSections,
+} from "./reader-sections.js?v=0.3.171";
+export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT };
 import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.171";
 import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.171";
 import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.171";
@@ -283,22 +289,6 @@ export function stateAfterDateChange(state, previousDate, currentDate) {
   return previousDate === currentDate ? state : createState();
 }
 
-export const DAILY_FOCUS_ORDER = ["PRAYER", "PS", "OT", "NT", "GS", "LORDS_PRAYER", "GLORIA"];
-export const LORDS_PRAYER_HEADING = "The Lord’s Prayer";
-export const LORDS_PRAYER_TEXT = [
-  "Our Father in heaven,",
-  "hallowed be your Name,",
-  "your kingdom come,",
-  "your will be done,",
-  "on earth as in heaven.",
-  "Give us today our daily bread.",
-  "Forgive us our sins",
-  "as we forgive those who sin against us.",
-  "Save us from the time of trial,",
-  "and deliver us from evil.",
-  "For the kingdom, the power, and the glory are yours,",
-  "now and for ever. Amen.",
-].join("\n");
 const NOONDAY_FOCUS_ORDER = [
   "NOONDAY_OPENING",
   "NOONDAY_PSALM",
@@ -315,38 +305,11 @@ const COMPLINE_FOCUS_ORDER = [
   "COMPLINE_COLLECT",
   "COMPLINE_CONCLUSION",
 ];
-export const GLORIA_TEXT = "Glory to the Father, to the Son, and to the Holy Spirit. Amen.";
-const READING_LABELS = { OT: "Old Testament", PS: "Psalms", NT: "New Testament", GS: "Gospel", PRAYER: "Prayer", GLORIA: "Gloria" };
-const PSALM_OFFICE_LABELS = { morning: "Morning", evening: "Evening" };
-const GOSPEL_BOOKS = ["matthew", "mark", "luke", "john"];
-const NEW_TESTAMENT_BOOKS = [
-  ...GOSPEL_BOOKS,
-  "acts", "romans", "1 corinthians", "2 corinthians", "galatians", "ephesians",
-  "philippians", "colossians", "1 thessalonians", "2 thessalonians", "1 timothy",
-  "2 timothy", "titus", "philemon", "hebrews", "heb", "james", "1 peter",
-  "2 peter", "1 john", "2 john", "3 john", "jude", "revelation",
-];
-
-function normalizedCitation(citation) {
-  return String(citation).trim().replace(/^or\s+/i, "").replace(/--+/g, "-");
-}
-
 export function scriptureCitationPresentation(citation) {
   const normalized = normalizedCitation(citation || "");
   if (!normalized.includes(":")) return normalized ? "heading" : null;
   const versePart = normalized.slice(normalized.lastIndexOf(":") + 1).trim();
   return /^\d+[a-z]?$/i.test(versePart) ? "footnote" : "heading";
-}
-
-function normalizedCitationStartsWithBook(citation, books) {
-  const normalized = citation.toLowerCase();
-  return books.some(book => normalized === book || normalized.startsWith(`${book} `) || normalized.startsWith(`${book},`));
-}
-
-function scriptureKeyForNormalizedCitation(citation) {
-  if (normalizedCitationStartsWithBook(citation, GOSPEL_BOOKS)) return "GS";
-  if (normalizedCitationStartsWithBook(citation, NEW_TESTAMENT_BOOKS)) return "NT";
-  return "OT";
 }
 
 export function lessonValues(lessons = [], readingKey) {
@@ -1206,11 +1169,6 @@ function prayerPageHtml(prayer) {
   return `${prefix}${escapeHtml(prayer.pages[prayer.page])}${suffix}`;
 }
 
-function prayerHeading(prayer, includeArticle = false) {
-  if (prayer.saintName) return `Prayer of ${prayer.saintName}`;
-  return `${includeArticle ? "A " : ""}Prayer for ${prayer.title}`;
-}
-
 function feastAboutHtml(feast, occasionType, enabled) {
   if (!enabled || occasionType !== "church") return "";
   const wikipediaUrl = wikipediaUrlForFeast(feast);
@@ -1222,10 +1180,6 @@ function compactYear(year) {
   if (year === "Year One") return "Y1";
   if (year === "Year Two") return "Y2";
   return year;
-}
-
-function isScriptureLesson(key, section) {
-  return /_LESSON_\d+$/.test(key) && Boolean(section.citation);
 }
 
 function timedOfficeFocusHtml(section, key) {
@@ -1299,13 +1253,10 @@ function timedOfficeOverviewHtml(sections, service = "noonday") {
     : fullOffice
       ? " full-office-grid"
       : "";
-  const entries = Object.entries(sections);
+  const entries = officeSections(sections);
   const rows = fullOffice ? ` style="--section-rows: ${Math.ceil(entries.length / 2)}"` : "";
-  return `<div class="grid noonday-grid${serviceClass}"${rows}>${entries.map(([key, section], index) => {
-    const lesson = fullOffice && isScriptureLesson(key, section);
-    const lessonCitation = lesson ? normalizedCitation(section.citation) : "";
-    const label = lesson ? READING_LABELS[scriptureKeyForNormalizedCitation(lessonCitation)] : section.label;
-    const summaryText = fullOffice ? lessonCitation : section.summary;
+  return `<div class="grid noonday-grid${serviceClass}"${rows}>${entries.map(({ key, section, label, citation }, index) => {
+    const summaryText = fullOffice ? citation : section.summary;
     const summary = summaryText ? `<span class="cite">${escapeHtml(summaryText)}</span>` : "";
     const number = fullOffice ? `<span class="section-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>` : "";
     const action = fullOffice ? "OPEN_SECTION" : "FOCUS";
@@ -1385,11 +1336,15 @@ export function screenHtml(view, { feastLinksEnabled = true, psalmDisplayMode = 
   const lordsPrayerFocus = view.focus === "LORDS_PRAYER"
     ? `<div class="reading focus prayer-focus" data-reading="LORDS_PRAYER"><span class="label">${escapeHtml(LORDS_PRAYER_HEADING)}</span><span class="prayer-text lords-prayer-text">${prayerLineationHtml(LORDS_PRAYER_TEXT)}</span></div>`
     : null;
-  const openingPrayerOverview = '<button class="reading overview-marker opening-prayer-marker" data-event="FOCUS" type="button"><span class="label">Opening Prayer</span></button>';
-  const lordsPrayerOverview = `<button class="reading overview-marker lords-prayer-marker" data-event="FOCUS" type="button"><span class="label">${escapeHtml(LORDS_PRAYER_HEADING)}</span></button>`;
-  const gloriaOverview = '<button class="reading overview-marker gloria-marker" data-event="FOCUS" type="button"><span class="label">Gloria</span></button>';
+  function overviewItem({ key, id, label }) {
+    if (view.values[key]) {
+      return `<button class="reading" data-reading="${key}" data-event="FOCUS" type="button">${readingContentHtml(view, key, "cite", psalmPresentation)}</button>`;
+    }
+    const marker = { opening: "opening-prayer", closing: "lords-prayer", gloria: "gloria" }[id];
+    return `<button class="reading overview-marker ${marker}-marker" data-event="FOCUS" type="button"><span class="label">${escapeHtml(label)}</span></button>`;
+  }
   const body = view.focus
     ? prayerFocus || lordsPrayerFocus || gloriaFocus || `<div class="reading focus" data-reading="${view.focus}">${readingContentHtml(view, view.focus, "focus-cite", psalmPresentation)}</div>`
-    : `<div class="grid">${openingPrayerOverview}${Object.keys(view.values).filter(key => view.focusOrder.includes(key)).map(key => `<button class="reading" data-reading="${key}" data-event="FOCUS" type="button">${readingContentHtml(view, key, "cite", psalmPresentation)}</button>`).join("")}${lordsPrayerOverview}${gloriaOverview}</div>`;
+    : `<div class="grid">${simpleSections(view).map(overviewItem).join("")}</div>`;
   return `${screenLead}${body}`;
 }

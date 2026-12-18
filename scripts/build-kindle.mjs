@@ -305,6 +305,25 @@ ${masthead("./", "Today")}
 </div>
 <script src="today.min.js?v=${BUILD_ID}"></script>`);
   await writeFile(join(output, "index.html"), index);
+  await verifyRelease(output);
+}
+
+// Run after channel preparation so the full staging identifier counts too.
+async function verifyRelease(output) {
+  const files = ["index.html", "2026-12-16.html", "2026-12-16.morning.html", "2026-12-16.evening.html"];
+  const [index, day, morning, evening] = await Promise.all(files.map(file => readFile(join(output, file), "utf8")));
+  for (const page of [index, day, morning, evening]) {
+    if (!page.includes(appVersionLabel()) || !page.includes(`data-build="${BUILD_ID}"`)
+      || !page.includes(`today.min.js?v=${BUILD_ID}`) || !page.includes(`reader.min.css?v=${BUILD_ID}`)) {
+      throw new Error("Kindle pages must match the web release");
+    }
+  }
+  const daily = JSON.parse(await readFile(join(output, "2026-12-16.kjv.json"), "utf8"));
+  if (daily.build !== BUILD_ID) throw new Error("Kindle translation build mismatch");
+  const icon = day.match(/<img class="icon" src="([^"]+)"/)[1];
+  const assets = await Promise.all(["today.min.js", "reader.min.css", icon].map(file => readFile(join(output, file))));
+  const size = assets.reduce((sum, asset) => sum + asset.length, Buffer.byteLength(index + day));
+  if (size >= 48 * 1024) throw new Error(`Kindle sample exceeds its budget (${size} bytes)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

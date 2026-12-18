@@ -878,8 +878,17 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       assert(start !== -1 && compact(day).includes(compact(indexHtml.slice(start, indexHtml.indexOf("</fieldset>", start)))),
         `Kindle shares the app's ${key} options`);
     }
+    const kjvPack = JSON.parse(await readText("data/scripture/eng-kjv.json"));
     for (const service of ["morning", "evening"]) {
       const full = await read(`2026-12-16.${service}.html`);
+      const lessons = [...full.matchAll(/data-reading="([^"]+)"/g)];
+      const citations = service === "morning" ? ["Isaiah 9:8-17", "2 Peter 2:1-10a"] : ["Zechariah 3:1-10", "Mark 1:1-8"];
+      assert(lessons.length === citations.length, "every lesson has a translation slot");
+      lessons.forEach(([, slot], index) => {
+        const citation = citations[index];
+        const verses = resolveCitation(citation, kjvPack).verses.map(v => v.verse + " " + v.text);
+        assert(plain(kjv.readings[slot]) === [citation, ...verses].join(" "), `${service} ${slot} must deliver all of ${citation}`);
+      });
       assert(full.includes(`data-service="${service}"`) && full.includes("Rite II"), "Traditional office identifies the service");
       assert(full.includes("In the wilderness prepare the way") && full.includes("Isaiah 40:3")
         && full.includes("Most merciful God") && full.includes("The Apostles’ Creed")
@@ -911,7 +920,10 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     const reader = { getAttribute: key => entry.match(new RegExp(key + '="([^"]+)"'))[1] };
     const status = {};
     let response = { status: 200, responseText: day };
-    const window = { scrollTo() {}, setTimeout() {}, clearTimeout() {}, XMLHttpRequest: class {
+    let midnight;
+    const window = { scrollTo() {}, setTimeout(fn, delay) {
+      if (delay === 60000) midnight = fn;
+    }, clearTimeout() {}, XMLHttpRequest: class {
       open(method, file) { requests.push([method, file]); }
       send() {
         Object.assign(this, { readyState: 4 }, response);
@@ -922,7 +934,7 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     let destination;
     const browser = {
       window, XMLHttpRequest: window.XMLHttpRequest,
-      Date: class { constructor() { return clock; } },
+      Date: class extends Date { constructor() { super(clock.getTime()); } },
       document: { documentElement: reader, getElementById: id => id === "reader" ? reader : id === "today" ? status : null },
       location: { search: "?calendar=&staging-shell=123", replace: target => { destination = target; } },
     };
@@ -954,10 +966,14 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     delete window.localStorage;
     clock.setHours(23);
     clock.setMinutes(60);
+    midnight();
+    assert(destination === "./", "an uninterrupted bookmark refreshes at midnight");
+    destination = null;
     window.onpageshow();
     assert(destination === "./", "returning tomorrow refreshes the date");
     clock.setMinutes(1);
     for (response of [{ status: 503, responseText: day }, { status: 200, responseText: indexHtml },
+      { status: 200, responseText: (await read("2026-12-17.html")).replace('id="opening"', 'id="missing"') },
       { status: 200, responseText: (await read("2026-12-17.html")).replace(`data-build="${APP_VERSION}"`, 'data-build="other"') },
       { status: 200, responseText: await read("2026-12-18.html") }]) {
       reader.innerHTML = entry;
@@ -1034,7 +1050,8 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     const header = { innerHTML: id, style: {}, appendChild() {}, offsetHeight: 24 };
     header.firstChild = { parentNode: header, innerHTML: id };
     const block = {
-      clientWidth: 500, scrollWidth: psalm ? 1016 : 500, scrollHeight: 550, offsetTop: 100,
+      clientWidth: 500, scrollHeight: 550, offsetTop: 100,
+      get scrollWidth() { return psalm && ["WEB", "KJV"].includes(this.innerHTML) ? 1016 : 500; },
       children: [], style: {}, getBoundingClientRect: () => ({ left: 0 }), innerHTML: "WEB",
       appendChild(node) { this.retry = node; },
       getElementsByTagName: () => [], getAttribute: () => psalm ? "web" : null,
@@ -1044,7 +1061,7 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   });
   const saved = new Map([["daily-office-theme", "dark"]]);
   const children = [elements.readings];
-  let alarm, officeResponse;
+  let alarm, officeResponse, deferred;
   const window = {
     innerHeight: 720, scrollTo() {}, JSON,
     visualViewport: { height: 680, scale: 1 },
@@ -1072,6 +1089,10 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
       requests.push(file.split("?")[0]);
     }
     send() {
+      if (officeResponse === "pending") {
+        deferred = () => this.send();
+        return;
+      }
       this.status = 200;
       this.readyState = 4;
       this.responseText = officeResponse || JSON.stringify({ build: APP_VERSION, date: "2026-12-16", readings: { evening: "KJV" } });
@@ -1189,10 +1210,16 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     "return to the overview applies the new appointment");
   elements.menu.onclick();
   choose("kjv");
-  officeResponse = "malformed";
+  officeResponse = "pending";
   elements["open-reader-button"].onclick();
   links[1].onclick();
   next.onclick();
+  assert(blocks[2].innerHTML.includes("Loading Scripture"), "keep the citation while loading");
+  next.onclick();
+  officeResponse = "malformed";
+  deferred();
+  assert(elements.closing.className.includes("current"), "a delayed response cannot move the current section");
+  previous.onclick();
   officeResponse = JSON.stringify({ build: "other", date: "2026-12-16", readings: { evening: "stale" } });
   blocks[2].retry.onclick({});
   assert(blocks[2].innerHTML.includes("Refresh reader") && blocks[2].innerHTML.includes("#evening")
@@ -1206,8 +1233,15 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   for (const response of [{ date: "2026-12-15", readings: { evening: "stale" } }, { date: "2026-12-16", readings: {} }, null]) {
     assert(blocks[2].innerHTML.includes("evening") && blocks[2].innerHTML.includes("Couldn’t load Scripture")
       && blocks[2].retry, "invalid JSON, wrong date and absent slot preserve citation and retry");
-    officeResponse = response && JSON.stringify({ build: APP_VERSION, ...response });
+    officeResponse = response ? JSON.stringify({ build: APP_VERSION, ...response }) : "pending";
     blocks[2].retry.onclick({});
+    if (!response) {
+      next.onclick();
+      previous.onclick();
+      officeResponse = null;
+      deferred();
+      assert(counter.innerHTML.includes("2/2"), "reverse entry waits for the last page of a delayed Psalm");
+    }
   }
   assert(requests.length === 6 && requests.every(file => file === "2026-12-16.kjv.json") && elements.evening.className.includes("current")
     && blocks[2].innerHTML === "KJV", "KJV is scoped to the date and follows the new office at noon");
@@ -1231,7 +1265,10 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   elements.menu.onclick();
   choose("full");
   elements.confession = { ...elements.closing, id: "confession" };
-  const officePage = (service, date = "2026-12-16") => `<html data-build="${APP_VERSION}"><body><time datetime="${date}"></time><div data-service="${service}"></div></body>`;
+  const officePage = (service, date = "2026-12-16") => `<html data-build="${APP_VERSION}"><body>
+    <time datetime="${date}"></time><div id="today"></div><div id="overview"><span id="office"></span>
+    <button id="menu"></button><div id="readings" data-service="${service}"><a href="#opening">Begin</a></div></div>
+    <div class="passage" id="opening"></div><div id="settings-page"><button id="open-reader-button"></button></div></body></html>`;
   officeResponse = officePage("morning");
   const shortcuts = [links[0], { hash: "#confession", style: {} }];
   elements.readings.getElementsByTagName = () => shortcuts;

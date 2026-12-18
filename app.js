@@ -378,34 +378,28 @@ function syncPrayerFormatStatus() {
   retryFullOfficeButton.hidden = true;
 }
 
-async function ensureFullOfficeContentForDate(
-  date = new Date(),
-  { forceRefresh = false } = {},
-) {
-  const dateString = typeof date === "string" ? date : localIsoDate(date);
-  if (hasFullOfficeDate(dateString) && !forceRefresh) return fullOfficeContent;
-  const requestCache = forceRefresh || fullOfficeError ? "reload" : "default";
+// A pending swipe may warm the cache, but only an explicit preparation
+// of the selected office can change its availability in Settings.
+async function loadOfficeDate(date, requestCache) {
+  const partial = await dailyOfficeLoader.loadDay(date, { requestCache });
+  if (fullOfficeContent) mergeDailyOfficeContent(fullOfficeContent, partial);
+  else fullOfficeContent = partial;
+  fullOfficeDocumentCache.clear();
+  return fullOfficeContent;
+}
+
+async function ensureFullOfficeContentForDate(date, { forceRefresh = false } = {}) {
+  if (hasFullOfficeDate(date) && !forceRefresh) return fullOfficeContent;
+  const load = loadOfficeDate(date, forceRefresh || fullOfficeError ? "reload" : "default");
+  fullOfficeLoad = load;
   fullOfficeError = null;
   fullOfficeOfflineError = null;
   if (forceRefresh) fullOfficeHydrated = false;
-  const load = dailyOfficeLoader.loadDay(dateString, { requestCache })
-    .then(partial => {
-      if (fullOfficeContent) mergeDailyOfficeContent(fullOfficeContent, partial);
-      else fullOfficeContent = partial;
-      fullOfficeError = null;
-      fullOfficeDocumentCache.clear();
-      return fullOfficeContent;
-    })
-    .catch(error => {
-      fullOfficeError = error;
-      syncPrayerFormatStatus();
-      throw error;
-    });
-  fullOfficeLoad = load;
   syncPrayerFormatStatus();
   try {
     return await load;
-  } catch {
+  } catch (error) {
+    if (fullOfficeLoad === load) fullOfficeError = error;
     return null;
   } finally {
     if (fullOfficeLoad === load) {
@@ -838,12 +832,12 @@ function currentView() {
   return baseView;
 }
 
-function readingFullOffice(date) {
-  return state.focus && isFullOfficeService(activeService) && activeLocalDate === localIsoDate(date);
+function readingCommonOffice(date) {
+  return state.focus && (activeService === "daily" || isFullOfficeService(activeService)) && activeLocalDate === localIsoDate(date);
 }
 
 function requestedServiceAt(date = new Date()) {
-  if (readingFullOffice(date)) return activeService;
+  if (readingCommonOffice(date)) return activeService;
   return fullOfficePreview || (simpleOfficePreview
     ? "daily"
     : noondayPreview
@@ -1440,7 +1434,7 @@ function dispatch(event, section) {
   const targetDate = dateWithOffset(localIsoDate(), nextState.offset);
   const requestedService = requestedServiceAt();
   const needsReadings = !bundle.dates.has(targetDate);
-  const needsFullOffice = isFullOfficeService(requestedService) && !hasFullOfficeDate(targetDate);
+  const needsFullOffice = nextState.offset !== state.offset && isFullOfficeService(requestedService) && !hasFullOfficeDate(targetDate);
   if (needsReadings || needsFullOffice) {
     // Keep the visible date usable. A subsequent action supersedes this load.
     pendingDay = nextState;
@@ -1448,12 +1442,11 @@ function dispatch(event, section) {
     dayStatus.hidden = false;
     Promise.all([
       needsReadings ? readingPackLoader.loadDay(targetDate) : null,
-      needsFullOffice ? ensureFullOfficeContentForDate(targetDate) : fullOfficeContent,
+      needsFullOffice ? loadOfficeDate(targetDate, "default") : null,
     ])
-      .then(([partial, content]) => {
+      .then(([partial]) => {
         if (pendingDay !== nextState) return;
         if (partial) mergeReadingBundle(bundle, partial);
-        if (needsFullOffice && !content) throw new Error("Office unavailable");
         cancelDayChange();
         state = nextState;
         render();
@@ -1531,8 +1524,9 @@ async function cacheFullOfficeForOfflineUse() {
 
 async function retryFullOfficePreparation() {
   const today = localIsoDate();
-  if (!hasFullOfficeDate(today) || fullOfficeError) {
-    const content = await ensureFullOfficeContentForDate(today, { forceRefresh: true });
+  const selectedDate = dateWithOffset(today, state.offset);
+  if (!hasFullOfficeDate(selectedDate) || fullOfficeError) {
+    const content = await ensureFullOfficeContentForDate(selectedDate, { forceRefresh: true });
     if (content) beginFullOfficeHydration(today);
     return content;
   }
@@ -1947,7 +1941,7 @@ function rescheduleTimeBoundaries(date) {
 function refreshAt(date, rescheduleTimer = true) {
   syncNoondayPreviewButton(date);
   syncComplinePreviewButton(date);
-  if (readingFullOffice(date)) {
+  if (readingCommonOffice(date)) {
     if (rescheduleTimer) rescheduleTimeBoundaries(date);
     return;
   }

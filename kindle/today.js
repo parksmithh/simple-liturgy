@@ -74,6 +74,9 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
     return;
   }
 
+  var midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  window.setTimeout(checkDay, midnight - new Date());
   loadOffice(traditional ? scheduledOffice() : "", false, location.hash);
 
   function getText(xhr, file, receive) {
@@ -96,6 +99,23 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
     return date + (service ? "." + service : "") + ".html";
   }
 
+  // Validate the small HTML response without building a second DOM on Kindle.
+  function completeDay(body) {
+    var required = ["today", "overview", "office", "menu", "settings-page", "open-reader-button"];
+    for (var i = 0; i < required.length; i++) {
+      if (body.indexOf('id="' + required[i] + '"') < 0) return false;
+    }
+    var list = body.match(/<div id="readings"[^>]*>([\s\S]*?)<div class="passage"/);
+    if (!list) return false;
+    var links = /href="#([^"]+)"/g;
+    var match, count = 0;
+    while ((match = links.exec(list[1]))) {
+      if (body.indexOf('class="passage" id="' + match[1] + '"') < 0) return false;
+      count++;
+    }
+    return count > 0;
+  }
+
   function loadOffice(service, manual, hash, date) {
     date = date || day;
     var file = officeFile(date, service);
@@ -116,7 +136,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
       pending = null;
       var body = page.match(/<body>([\s\S]+)<\/body>/);
       var office = page.match(/data-service="([^"]+)"/);
-      if (!body || page.indexOf('data-build="' + build + '"') < 0 || page.indexOf('datetime="' + date + '"') < 0 || (office ? office[1] : "") !== service) {
+      if (!body || page.indexOf('data-build="' + build + '"') < 0 || page.indexOf('datetime="' + date + '"') < 0 || (office ? office[1] : "") !== service || !completeDay(body[1])) {
         status.innerHTML = "Unable to load. " + link +
           (service ? ' · <a id="use-simple" href="' + date + '.html#readings">Simple Prayer</a>' : "");
         if (service && showSimple) document.getElementById("use-simple").onclick = showSimple;

@@ -1,3 +1,4 @@
+import { commonOffice, cutoffHour } from "./reader-rules.js?v=0.3.171";
 import { complineServiceAt } from "./compline-preference.js?v=0.3.171";
 import { noondayServiceAt } from "./noonday-preference.js?v=0.3.171";
 
@@ -11,7 +12,7 @@ export function localIsoDate(date = new Date()) {
 export function officePeriodAt(date = new Date()) {
   const hour = date.getHours();
   if (hour < 10) return "morning";
-  if (hour < 14) return "midday";
+  if (hour < cutoffHour(true)) return "midday";
   if (hour < 21) return "evening";
   return "night";
 }
@@ -38,9 +39,7 @@ export function scheduledServiceAt(date = new Date(), optionsOrNoondayEnabled = 
   const complineService = complineServiceAt(date, options.complineEnabled);
   if (complineService !== "daily") return complineService;
   if (options.format !== "full") return "daily";
-  const period = officePeriodAt(date);
-  if (period === "morning" || period === "midday") return "morning";
-  return "evening";
+  return commonOffice(date, true);
 }
 
 export function timedOfficePreviewToExit({ noondayPreview, complinePreview, scheduledService }) {

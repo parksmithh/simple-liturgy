@@ -1,3 +1,5 @@
+import { preferences as options, preference, commonOffice, cutoffHour } from "../reader-rules.js";
+
 // Keep the bookmark on /kindle/. Everything linked from here also works
 // without scripts, including the dated page we load into the reader.
 (function () {
@@ -6,10 +8,12 @@
   function darkMode(theme) {
     return theme === "dark" || (theme !== "light" && systemDark && systemDark.matches);
   }
-  function saved(key) {
-    try { return window.localStorage.getItem(key); } catch (ignored) {}
+  function saved(name) {
+    var value;
+    try { value = window.localStorage.getItem(options[name].key); } catch (ignored) {}
+    return preference(name, value);
   }
-  if (document.documentElement) document.documentElement.className = darkMode(saved("daily-office-theme")) ? "dark" : "light";
+  if (document.documentElement) document.documentElement.className = darkMode(saved("theme")) ? "dark" : "light";
   if (/[?&]calendar(?:=|&|$)/.test(location.search)) return;
 
   function two(n) {
@@ -22,19 +26,31 @@
   }
 
   function scheduledOffice() {
-    return new Date().getHours() < 14 ? "morning" : "evening";
+    return commonOffice(new Date(), true);
   }
 
   var today = localDay();
   var day = today;
   var reader = document.getElementById("reader");
-  var traditional = saved("simple-liturgy.prayer-format") === "full";
+  var traditional = saved("prayer-format") === "full";
   var pending, refreshOffice, officeTimer, showSimple, applyTheme, fitHome;
   var kjv, loadingKjv, refreshKjv;
   var prefs = {};
   if (systemDark && systemDark.addListener) systemDark.addListener(function () {
     if (applyTheme) applyTheme();
   });
+
+  function checkDay() {
+    if (reader && localDay() !== today) location.replace("./");
+    else if (refreshOffice) refreshOffice();
+  }
+  window.onpageshow = checkDay;
+  window.onfocus = checkDay;
+  if (document.addEventListener) {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) checkDay();
+    }, false);
+  }
 
   if (!reader) {
     window.onload = function () {
@@ -51,17 +67,6 @@
     return;
   }
 
-  function checkDay() {
-    if (localDay() !== today) location.replace("./");
-    else if (refreshOffice) refreshOffice();
-  }
-  window.onpageshow = checkDay;
-  window.onfocus = checkDay;
-  if (document.addEventListener) {
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) checkDay();
-    }, false);
-  }
   loadOffice(traditional ? scheduledOffice() : "", false, location.hash);
 
   function getText(xhr, file, receive) {
@@ -124,12 +129,6 @@
 
   // Plain controls and classic JS also work on browsers without modules.
   function preferences(panel, root, service) {
-    var keys = {
-      theme: "daily-office-theme",
-      "prayer-format": "simple-liturgy.prayer-format",
-      "scripture-mode": "simple-liturgy.scripture",
-      "psalm-display": "simple-liturgy.psalm-display"
-    };
     var restore = !prefs.theme;
     prefs["prayer-format"] = service ? "full" : "simple";
     var inputs = panel.getElementsByTagName("input");
@@ -142,12 +141,11 @@
       cancelLoad();
       prefs[this.name] = this.value;
       apply();
-      try { window.localStorage.setItem(keys[this.name], this.value); } catch (ignored) {}
+      try { window.localStorage.setItem(options[this.name].key, this.value); } catch (ignored) {}
     }
     for (var i = 0; i < inputs.length; i++) {
       var input = inputs[i];
-      if (input.defaultChecked && !prefs[input.name]) prefs[input.name] = input.value;
-      if (restore && input.name !== "prayer-format" && saved(keys[input.name]) === input.value) prefs[input.name] = input.value;
+      if (restore && !prefs[input.name]) prefs[input.name] = saved(input.name);
       input.onchange = change;
     }
     for (i = 0; i < inputs.length; i++) inputs[i].checked = prefs[inputs[i].name] === inputs[i].value;
@@ -211,7 +209,7 @@
 
     // Only one office is read. Together still shows both Psalm citations.
     function simpleSequence(target) {
-      var morning = new Date().getHours() < 12;
+      var morning = commonOffice(new Date(), false) === "morning";
       if (target === "#morning" || target === "#evening") morning = target === "#morning";
       var name = morning ? "Morning" : "Evening";
       if (office.innerHTML !== " · " + name) office.innerHTML = " · " + name;
@@ -230,9 +228,9 @@
       fitHome();
     };
     if (officeTimer) window.clearTimeout(officeTimer);
-    if (service === "morning" && !manual) {
+    if (!manual && commonOffice(new Date(), !!service) === "morning") {
       var cutoff = new Date();
-      cutoff.setHours(14, 0, 0, 0);
+      cutoff.setHours(cutoffHour(!!service), 0, 0, 0);
       officeTimer = window.setTimeout(refreshOffice, cutoff - new Date());
     }
 

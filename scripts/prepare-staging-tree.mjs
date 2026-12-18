@@ -41,7 +41,7 @@ async function walkFiles(root, visitor) {
   async function visit(dir) {
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.name === ".git") continue;
+      if (entry.name === ".git" || entry.name === "node_modules") continue;
       const path = join(dir, entry.name);
       const rel = relative(root, path).split(sep).join("/");
       if (rel === ".github/workflows" || rel.startsWith(".github/workflows/")) continue;

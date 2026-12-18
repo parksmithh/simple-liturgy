@@ -14,7 +14,7 @@ Use `daily-office-reader` only when you are regenerating lectionary or firmware 
 
 1. Open a pull request. Do not push unverified work straight to `main`.
 2. GitHub Actions must report a green **verify** check. That job parses the site, confirms version lockstep, loads today's office, composes Traditional Morning and Evening Prayer, and smoke-tests the Pages file set over HTTP.
-3. Run the same gate locally with `node scripts/check-site.mjs`.
+3. Install the locked Kindle build tool with `npm ci --ignore-scripts`. Run the same gate locally with `node scripts/check-site.mjs`.
 4. After merge, `main` is the ready pile and is published to [staging.simpleliturgy.com](https://staging.simpleliturgy.com). The live site stays on the last GitHub Release / `vX.Y.Z` tag until the next promote.
 
 Require the **verify** status check on `main` in GitHub branch protection so the gate cannot be skipped.

@@ -54,6 +54,7 @@ const SHELL = [
   "./prayer-calendar.js?v=0.3.171",
   "./prayer-format-preference.js?v=0.3.171",
   "./psalm-preference.js?v=0.3.171",
+  "./reader-rules.js?v=0.3.171",
   "./reader-sections.js?v=0.3.171",
   "./reading-pack-loader.js?v=0.3.171",
   "./scripture-pack-loader.js?v=0.3.171",

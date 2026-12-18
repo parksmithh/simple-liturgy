@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { build } from "esbuild-wasm";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,6 +22,15 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZon
 const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+
+// One classic script, including only the common rules used by this reader.
+export async function kindleScript() {
+  const result = await build({
+    entryPoints: [join(root, "kindle/today.js")],
+    bundle: true, format: "iife", target: "es5", minify: true, write: false,
+  });
+  return result.outputFiles[0].text;
+}
 
 function page(title, body, { dated = false } = {}) {
   // Drop indentation between tags to leave room for the inline Psalm icons.
@@ -236,9 +246,7 @@ export async function buildKindle(output = join(root, "kindle")) {
     return passages.get(citation);
   }
   await mkdir(output, { recursive: true });
-  const script = (await read("kindle/today.js")).split("\n").map(line => line.trimStart())
-    .filter(line => line && !line.startsWith("//")).join("\n");
-  await writeFile(join(output, "today.min.js"), script);
+  await writeFile(join(output, "today.min.js"), await kindleScript());
   const style = (await read("kindle/reader.css")).replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\s*([{};,])\s*/g, "$1").replace(/: /g, ":").replace(/;}/g, "}");
   await writeFile(join(output, "reader.min.css"), style);

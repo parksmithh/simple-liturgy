@@ -81,12 +81,37 @@ const shareStatus = document.querySelector("#share-status");
 const installTooltip = document.querySelector("#install-tooltip");
 const appVersion = document.querySelector("#app-version");
 const canonicalUrl = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
+// Accessing the storage object itself can throw in private browsers.
+function browserStorage(name) {
+  const fallback = new Map();
+  return {
+    getItem(key) {
+      if (fallback.has(key)) return fallback.get(key);
+      try { return window[name].getItem(key); } catch { return null; }
+    },
+    setItem(key, value) {
+      try {
+        window[name].setItem(key, value);
+        fallback.delete(key);
+      } catch {
+        fallback.set(key, String(value));
+      }
+    },
+  };
+}
+// Analytics and reminders distinguish a temporary choice from a saved one.
+const persistentStore = {
+  getItem: key => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+};
+const localStore = browserStorage("localStorage");
+const sessionStore = browserStorage("sessionStorage");
 const prayerSchedule = bindPrayerReminderSettings({
   controls: prayerReminderControls,
   button: createPrayerRemindersButton,
   status: prayerReminderStatus,
   importHelp: prayerImportHelp,
-  storage: window.localStorage,
+  storage: persistentStore,
   appUrl: canonicalUrl,
 });
 const installedPwa = window.matchMedia("(display-mode: standalone)").matches
@@ -128,7 +153,7 @@ function kickIosPwaTopBlur() {
 const installTooltipMedia = window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse)");
 let installTooltipDismissed = false;
 try {
-  installTooltipDismissed = window.sessionStorage.getItem(INSTALL_TOOLTIP_SESSION_KEY) === "true";
+  installTooltipDismissed = sessionStore.getItem(INSTALL_TOOLTIP_SESSION_KEY) === "true";
 } catch {}
 function syncInstallTooltip() {
   document.documentElement.classList.toggle("install-tooltip-active", !installedPwa && installTooltipMedia.matches && !installTooltipDismissed);
@@ -170,7 +195,7 @@ function scripturePsalmCacheScope() {
 }
 
 function currentPsalmOffice() {
-  return simpleOfficePreview || psalmOfficeAt();
+  return (state.focus && activePsalmOffice) || simpleOfficePreview || psalmOfficeAt();
 }
 
 function scripturePageCacheKey(date, focus, mode = scriptureMode) {
@@ -240,16 +265,16 @@ const themeContext = {
   controls: themeControls,
   meta: document.querySelector('meta[name="theme-color"]'),
   statusBarMeta: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]'),
-  storage: window.localStorage,
+  storage: localStore,
   media: window.matchMedia("(prefers-color-scheme: dark)"),
   styles: window.getComputedStyle.bind(window),
 };
-const feastLinksContext = { control: feastLinksControl, storage: window.localStorage };
-const psalmContext = { controls: psalmControls, storage: window.localStorage };
-const scriptureContext = { controls: scriptureControls, storage: window.localStorage };
-const noondayContext = { control: noondayControl, storage: window.localStorage };
-const complineContext = { control: complineControl, storage: window.localStorage };
-const prayerFormatContext = { controls: prayerFormatControls, storage: window.localStorage };
+const feastLinksContext = { control: feastLinksControl, storage: localStore };
+const psalmContext = { controls: psalmControls, storage: localStore };
+const scriptureContext = { controls: scriptureControls, storage: localStore };
+const noondayContext = { control: noondayControl, storage: localStore };
+const complineContext = { control: complineControl, storage: localStore };
+const prayerFormatContext = { controls: prayerFormatControls, storage: localStore };
 const psalmBoundary = createPsalmBoundaryTimer({
   onBoundary: now => refreshAt(now, false),
 });
@@ -293,7 +318,7 @@ noondayBoundary.setEnabled(true, initialServiceTime);
 complineBoundary.setEnabled(true, initialServiceTime);
 const timedOfficeOnboarding = createTimedOfficeOnboardingController({
   document,
-  storage: window.sessionStorage,
+  storage: sessionStore,
   getEnabled: office => office === "noonday" ? noondayEnabled : complineEnabled,
   canOfferAutomatically: () => settingsPage.hidden && !fullOfficePreview && !simpleOfficePreview && !noondayPreview && !complinePreview,
   enableOffice: enableTimedOffice,
@@ -500,7 +525,7 @@ function exitSimpleOfficePreview(now = new Date()) {
 function setSettingsOpen(open) {
   if (open) {
     fullOfficePreviewController.cancel();
-    exitFullOfficePreview();
+    if (fullOfficePreviewMarker !== localIsoDate()) exitFullOfficePreview();
     exitSimpleOfficePreview();
     exitNoondayPreview();
     exitComplinePreview();
@@ -1702,6 +1727,7 @@ function activateService(service) {
 }
 
 function activateTimedOfficePreview(office, now = new Date()) {
+  exitFullOfficePreview(now);
   fullOfficePreviewController.cancel();
   if (office === "noonday") {
     noondayPreview = true;
@@ -1776,6 +1802,8 @@ function activateSimpleOfficePreview(office, now = new Date()) {
 }
 
 function applyPrayerFormat(format, now = new Date()) {
+  exitFullOfficePreview(now);
+  exitSimpleOfficePreview(now);
   prayerFormat = format;
   fullOfficeDocumentCache.clear();
   syncPrayerFormatStatus();
@@ -1854,7 +1882,7 @@ feastList.addEventListener("click", event => {
 installTooltip.addEventListener("click", () => {
   installTooltipDismissed = true;
   try {
-    window.sessionStorage.setItem(INSTALL_TOOLTIP_SESSION_KEY, "true");
+    sessionStore.setItem(INSTALL_TOOLTIP_SESSION_KEY, "true");
   } catch {}
   syncInstallTooltip();
 });
@@ -2004,4 +2032,4 @@ if ("serviceWorker" in navigator) {
 
 loadPack();
 kickIosPwaTopBlur();
-initializeAnalytics({ document, storage: window.localStorage, trackerWindow: window });
+initializeAnalytics({ document, storage: persistentStore, trackerWindow: window });

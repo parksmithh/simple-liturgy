@@ -992,7 +992,8 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
 });
 
 await checkAsync("Kindle follows Simple Prayer settings, citations and page order", async () => {
-  const script = await readText("kindle/today.js");
+  const { kindleScript } = await import("./build-kindle.mjs");
+  const script = await kindleScript();
   const buttons = [{}, {}, {}];
   const counter = { setAttribute() {} };
   const links = ["opening", "morning", "evening", "closing"].map(id => ({ hash: "#" + id, style: {} }));
@@ -1151,9 +1152,13 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   assert(blocks[1].scrollLeft === 516 && counter.innerHTML.includes("2/2"), "back resumes the previous reading's last page");
   document.onkeydown({ keyCode: 37 });
   assert(blocks[1].scrollLeft === 0, "arrow key returns to the first page");
-  overview.onclick();
-  assert(document.body.className === "paged", "contents button returns to the overview");
+  assert(alarm.delay === 3 * 3600000, "a dated Simple page schedules noon");
   clock.setHours(12);
+  alarm.fn();
+  assert(elements.morning.className.includes("current"), "noon preserves the focused text");
+  overview.onclick();
+  assert(document.body.className === "paged" && elements.office.innerHTML.includes("Evening"),
+    "return to the overview applies the new appointment");
   elements.menu.onclick();
   choose("kjv");
   elements["open-reader-button"].onclick();

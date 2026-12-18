@@ -813,6 +813,30 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     assert(entry.includes('href="2028.html"'), "year link");
     assert((await read("2028.html")).includes('href="2028-02-29.html"'), "leap day link");
     const day = await read("2026-12-16.html");
+    const collects = parseCollects(await readText("data/collects/collects.json"));
+    const morning = "2026-12-17";
+    const simple = model(bundle, { offset: 0, focus: "PS" }, morning, collects);
+    const psalm = (await read(morning + ".html")).split('id="morning">')[1].split('class="back"')[0];
+    const plain = html => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&")
+      .replace(/&#(?:39|x27);/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+    for (const [mode, edition] of [["web", "engwebp"], ["kjv", "eng-kjv"]]) {
+      const pack = JSON.parse(await readText(`data/scripture/${edition}.json`));
+      const view = applyScriptureToSimpleView(simple, {
+        scriptureMode: mode, pack, psalmDisplayMode: "by-time-of-day", psalmOffice: "morning",
+      });
+      const html = mode === "web" ? psalm : JSON.parse(await read(morning + ".kjv.json")).readings.morning;
+      const expected = Object.entries(pack.books.PSA[50]).map(([n, verse]) => n + " " + verse).join(" ");
+      assert(view.scripturePages.PS.citation === "Psalm 50" && plain(html).includes(expected)
+        && plain(screenHtml(view)).includes(expected), `${morning} ${mode} Psalm 50 must match the complete source text`);
+    }
+    for (const date of ["2026-12-16", "2026-12-25", "2027-03-28"]) {
+      const web = model(bundle, { offset: 0 }, date, collects);
+      const html = await read(date + ".html");
+      const ids = [...html.matchAll(/class="passage" id="([^"]+)"/g)].map(match => match[1]);
+      const slots = { PRAYER: "opening", PS: "morning,evening", OT: "first", NT: "second",
+        GS: "gospel", LORDS_PRAYER: "closing", GLORIA: "gloria" };
+      assert(ids.join() === web.focusOrder.map(key => slots[key]).join(), `${date} Simple order differs`);
+    }
     checkPsalmIcons(day.split('<div class="passage"')[0], "Kindle overview");
     for (const office of ["morning", "evening"]) {
       const section = day.split(`class="passage" id="${office}"`)[1].split("</h3>")[0];
@@ -941,7 +965,9 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     assert(.2126 * r + .7152 * g + .0722 * b >= 128, "dark mode accent stays light after grayscale conversion");
     assert(/@media \(color\),\s*\(min-monochrome:\s*4\)/.test(style) && !style.includes("@import"),
       "the Kindle palette keeps a solid ink fallback without another stylesheet");
-    assert(Buffer.byteLength(entry + day + todayScript + style) + icon.length < 48 * 1024,
+    const sampleBytes = Buffer.byteLength(entry + day + todayScript + style) + icon.length;
+    console.log(`Kindle sample size: ${sampleBytes} bytes`);
+    assert(sampleBytes < 48 * 1024,
       "the sample Simple bookmark stays below 48 KiB including its script, style and icon");
     assert(day.includes('class="weekday">Wed</span>') && day.includes("Week of 3 Advent · Y1"), "regular reader date and year");
     assert(day.includes('src="today.min.js"') && day.match(/<script/g).length === 1, "dated pages use the same light reader");

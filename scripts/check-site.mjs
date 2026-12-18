@@ -858,7 +858,33 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       checkPsalmIcons(section, `Kindle ${office} citations`);
     }
     const calendar = [...bundle.dates.keys()].sort();
-    for (const office of ["", ".morning", ".evening"]) {
+    for (const format of ["simple", "traditional"]) {
+      for (const time of ["morning", "evening"]) {
+        assert(day.includes(`id="preview-${format}-${time}"`), `Preview ${format} ${time}`);
+      }
+    }
+    for (const service of ["noonday", "compline"]) {
+      assert(day.includes(`href="2026-12-16.${service}.html"`) && day.includes(`id="${service}-enabled"`)
+        && day.includes(`id="preview-${service}"`), `Kindle offers ${service} with and without scripts`);
+      for (const date of ["2026-12-19", "2027-02-10", "2027-03-28", "2028-02-29"]) {
+        const web = model(bundle, { offset: 0 }, date, collects, { service });
+        const html = await read(`${date}.${service}.html`);
+        const sections = html.split('<div class="passage" id="');
+        const intro = sections.shift();
+        assert(intro.includes(`data-service="${service}"`) && sections.length === web.focusOrder.length,
+          `${date} ${service} has the web office`);
+        web.focusOrder.forEach((key, i) => {
+          const id = sections[i].split('"')[0];
+          const section = web.office.sections[key];
+          assert(intro.includes(`href="#${id}"`) && sections[i].includes('href="#readings"'), `${key} links`);
+          const body = plain(sections[i].split('class="back"')[0]);
+          for (const text of [section.citation, section.text, section.response, section.closingPage].filter(Boolean)) {
+            assert(body.includes(text.replace(/\*/g, " ").replace(/\s+/g, " ").trim()), `${date} ${key} content`);
+          }
+        });
+      }
+    }
+    for (const office of ["", ".morning", ".evening", ".noonday", ".compline"]) {
       const page = date => read(`${date}${office}.html`);
       assert((await page("2026-12-24")).includes('data-next="2026-12-25"')
         && (await page("2026-12-25")).includes('data-prev="2026-12-24"'), "swipe to Christmas and back");
@@ -959,6 +985,24 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       assert(requests.length === before + 1 && requests.at(-1)[1] === file + "?v=" + APP_VERSION
         && reader.innerHTML.includes(`data-service="${service}"`), "bookmark opens only the scheduled Traditional office");
     }
+    for (const format of ["simple", "full"]) {
+      for (const [hour, expected] of [[3, "compline"], [4, "morning"], [9, "morning"], [10, "noonday"],
+        [13, "noonday"], [14, "evening"], [20, "evening"], [21, "compline"]]) {
+        window.localStorage = { getItem: key => ({
+          "simple-liturgy.prayer-format": format, "simple-liturgy.compline-enabled": "true",
+          "simple-liturgy.noonday-enabled": "true",
+        })[key] };
+        clock.setHours(hour);
+        const service = format === "simple" && ["morning", "evening"].includes(expected) ? "" : "." + expected;
+        const file = `2026-12-16${service}.html`;
+        response = { status: 200, responseText: await read(file) };
+        const before = requests.length;
+        runInNewContext(todayScript, browser);
+        assert(requests.length === before + 1 && requests.at(-1)[1] === file + "?v=" + APP_VERSION
+          && reader.innerHTML.includes('id="readings"'), `${format} opens only ${expected} at ${hour}`);
+      }
+    }
+    clock.setHours(14);
     reader.innerHTML = entry;
     response = { status: 200, responseText: await read("2026-12-16.morning.html") };
     runInNewContext(todayScript, browser);
@@ -1040,8 +1084,8 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     .map(([, name, value, checked]) => ({ name, value, defaultChecked: Boolean(checked) }));
   const elements = {
     today: {}, office: {}, readings: { getAttribute: () => null, getElementsByTagName: () => links }, menu: { setAttribute() {} },
-    "use-simple": {},
-    overview: { style: {}, offsetTop: 16, getAttribute: key => key === "data-next" ? "2026-12-17" : "2026-12-15" },
+    "use-simple": {}, "preview-compline": { style: {} }, "preview-simple-evening": {},
+    overview: { style: {}, offsetTop: 16, insertBefore() {}, getAttribute: key => key === "data-next" ? "2026-12-17" : "2026-12-15" },
     "settings-page": { getElementsByTagName: () => controls }, "open-reader-button": {},
   };
   const blocks = links.map(link => {
@@ -1084,6 +1128,7 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   const clock = new Date(2026, 11, 16, 9);
   const requests = [];
   window.XMLHttpRequest = class {
+    abort() {}
     open(method, file) {
       assert(file.endsWith("?v=" + APP_VERSION), "enhanced requests use the page build");
       requests.push(file.split("?")[0]);
@@ -1301,6 +1346,22 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   assert(gesture(150, 90, null, elements.overview) && document.body.innerHTML.includes('datetime="2026-12-15"')
     && requests.slice(-2).join() === "2026-12-15.evening.html,2026-12-15.kjv.json",
     "swiping right displays the previous office and requests its own translation");
+  elements.menu.onclick();
+  officeResponse = "pending";
+  elements["preview-compline"].onclick();
+  elements["open-reader-button"].onclick();
+  officeResponse = officePage("compline", "2026-12-15");
+  deferred();
+  assert(begin().innerHTML === "Begin Evening Prayer", "leaving settings cancels a pending preview");
+  elements.menu.onclick();
+  elements["preview-compline"].onclick();
+  assert(begin().innerHTML === "Begin Compline" && alarm.delay === 7 * 3600000,
+    "preview Compline until the next period");
+  clock.setHours(21);
+  officeResponse = officePage("evening", "2026-12-15");
+  alarm.fn();
+  assert(begin().innerHTML === "Begin Evening Prayer" && !saved.has("simple-liturgy.compline-enabled"),
+    "return from preview without enabling Compline");
 });
 
 await checkAsync("icon catalog files exist", async () => {

@@ -996,10 +996,11 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
         const service = format === "simple" && ["morning", "evening"].includes(expected) ? "" : "." + expected;
         const file = `2026-12-16${service}.html`;
         response = { status: 200, responseText: await read(file) };
+        reader.innerHTML = entry;
         const before = requests.length;
         runInNewContext(todayScript, browser);
         assert(requests.length === before + 1 && requests.at(-1)[1] === file + "?v=" + APP_VERSION
-          && reader.innerHTML.includes('id="readings"'), `${format} opens only ${expected} at ${hour}`);
+          && reader.innerHTML === response.responseText.split("<body>")[1].split("</body>")[0], `${format} opens only ${expected} at ${hour}`);
       }
     }
     clock.setHours(14);
@@ -1082,10 +1083,14 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   const links = ["opening", "morning", "evening", "closing"].map(id => ({ hash: "#" + id, style: {} }));
   const controls = [...indexHtml.matchAll(/<input type="radio" name="(theme|prayer-format|psalm-display|scripture-mode)" value="([^"]+)"( checked)?>/g)]
     .map(([, name, value, checked]) => ({ name, value, defaultChecked: Boolean(checked) }));
+  const noonday = { name: "noonday" };
+  const compline = { name: "compline" };
+  controls.push(noonday, compline);
   const elements = {
+    "other-office": {}, "preview-noonday": { style: {} },
     today: {}, office: {}, readings: { getAttribute: () => null, getElementsByTagName: () => links }, menu: { setAttribute() {} },
     "use-simple": {}, "preview-compline": { style: {} }, "preview-simple-evening": {},
-    overview: { style: {}, offsetTop: 16, insertBefore() {}, getAttribute: key => key === "data-next" ? "2026-12-17" : "2026-12-15" },
+    overview: { style: {}, offsetTop: 16, insertBefore(button) { this.resume = button; }, getAttribute: key => key === "data-next" ? "2026-12-17" : "2026-12-15" },
     "settings-page": { getElementsByTagName: () => controls }, "open-reader-button": {},
   };
   const blocks = links.map(link => {
@@ -1122,7 +1127,7 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     getElementsByTagName: () => [{ getAttribute: () => "2026-12-16" }],
     getElementById: id => elements[id],
     createElement: tag => tag === "span" ? counter : {
-      offsetHeight: tag === "div" ? 56 : 40, getElementsByTagName: () => buttons,
+      style: {}, offsetHeight: tag === "div" ? 56 : 40, getElementsByTagName: () => buttons,
     },
   };
   const clock = new Date(2026, 11, 16, 9);
@@ -1174,6 +1179,11 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
     input.onchange();
   }
   assert(document.documentElement.className === "dark together off", "restore the theme and default to citations");
+  elements.menu.onclick();
+  elements["preview-simple-evening"].onclick();
+  assert(elements.office.innerHTML.includes("Evening") && !requests.length, "preview Evening from the same Simple document");
+  elements.overview.resume.onclick();
+  assert(elements.office.innerHTML.includes("Morning"), "resume the current appointment");
   links[2].onclick();
   assert(elements.opening.className.includes("current"), "tapping a citation starts the opening prayer");
   const footer = children.find(node => node.id === "turns");
@@ -1362,6 +1372,42 @@ await checkAsync("Kindle follows Simple Prayer settings, citations and page orde
   alarm.fn();
   assert(begin().innerHTML === "Begin Evening Prayer" && !saved.has("simple-liturgy.compline-enabled"),
     "return from preview without enabling Compline");
+
+  function setTimed(control, enabled) {
+    control.checked = enabled;
+    control.onchange();
+    assert(saved.get("simple-liturgy." + control.name + "-enabled") === String(enabled),
+      "persist " + control.name);
+  }
+  function switchTo(service) {
+    officeResponse = officePage(service, "2026-12-15");
+    elements["open-reader-button"].onclick();
+    assert(document.body.innerHTML.includes(`data-service="${service}"`), "open " + service);
+    assert(controls.find(input => input.value === "full").checked, "keep Traditional selected");
+  }
+  elements.menu.onclick();
+  setTimed(compline, true);
+  switchTo("compline");
+  elements.menu.onclick();
+  setTimed(compline, false);
+  switchTo("evening");
+  clock.setHours(13, 59);
+  elements.menu.onclick();
+  setTimed(noonday, true);
+  switchTo("noonday");
+  elements.menu.onclick();
+  assert(elements["preview-noonday"].style.display === "none" && alarm.delay === 60000, "hide scheduled preview");
+  clock.setHours(14, 0);
+  alarm.fn();
+  assert(elements["preview-noonday"].style.display === "", "restore preview while settings stay open");
+  setTimed(noonday, false);
+  switchTo("evening");
+  officeResponse = officePage("morning", "2026-12-15");
+  elements["other-office"].onclick();
+  elements.menu.onclick();
+  choose("light");
+  switchTo("morning");
+  assert(requests.filter(file => file.endsWith(".html")).at(-1) === "2026-12-15.morning.html", "theme change keeps the manual tab");
 });
 
 await checkAsync("icon catalog files exist", async () => {

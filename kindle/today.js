@@ -70,7 +70,13 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     return now.setHours(next, 0, 0, 0);
   }
 
+  function scheduleRefresh(boundary) {
+    if (officeTimer) window.clearTimeout(officeTimer);
+    if (boundary) officeTimer = window.setTimeout(refreshOffice, boundary - new Date());
+  }
+
   function syncPreviews() {
+    scheduleRefresh(nextBoundary());
     var scheduled = scheduledOffice();
     for (var name in timedOffices) {
       var button = document.getElementById("preview-" + name);
@@ -302,16 +308,13 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     refreshOffice = function () {
       if (document.body.className === "paged settings") return syncPreviews();
       if (section >= 0 || pending || document.body.className !== "paged") return;
-      if (officeTimer) window.clearTimeout(officeTimer);
       if (manual && manual.until && manual.until <= new Date()) manual = null;
+      resume.style.display = manual && (timed || manual.until) ? "" : "none";
+      scheduleRefresh(manual ? manual.until : nextBoundary());
       if (!manual) {
         var target = scheduledOffice();
         if (target !== service) return loadOffice(target);
-        if (resume) resume.style.display = "none";
       }
-      // Direct links stay pinned. Previews expire even if the device slept.
-      var boundary = manual ? manual.until : nextBoundary();
-      if (boundary) officeTimer = window.setTimeout(refreshOffice, boundary - new Date());
       if (!service) simpleSequence();
       fitHome();
     };
@@ -549,11 +552,20 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       loadOffice(service === "morning" ? "evening" : "morning", manual || pinned);
       return false;
     };
+    function showOverview(selection) {
+      cancelLoad();
+      manual = selection;
+      open(-1);
+      if (!timed && !pending && prefs["scripture-mode"] === "kjv") loadKjv();
+    }
     function preview(name, format) {
       var button = document.getElementById("preview-" + (format ? format + "-" : "") + name);
       if (button) button.onclick = function () {
         var simple = format === "simple";
-        loadOffice(simple ? "" : name, { until: nextBoundary(name), psalms: simple && name });
+        var target = simple ? "" : name;
+        var selection = { until: nextBoundary(name), psalms: simple && name };
+        if (target === service) showOverview(selection);
+        else loadOffice(target, selection);
       };
     }
     preview("noonday");
@@ -562,25 +574,22 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     preview("evening", "simple");
     preview("morning", "traditional");
     preview("evening", "traditional");
+    var savedNoonday = prefs.noonday;
+    var savedCompline = prefs.compline;
     close.onclick = function () {
-      cancelLoad();
-      manual = null;
-      open(-1);
-      if (!timed && !pending && prefs["scripture-mode"] === "kjv") loadKjv();
+      var keepTab = manual === pinned && service && !timed && prefs["prayer-format"] === "full" &&
+        savedNoonday === prefs.noonday && savedCompline === prefs.compline;
+      showOverview(keepTab ? pinned : null);
     };
-    if (manual && (timed || manual.until)) {
-      var resume = document.createElement("button");
-      resume.className = "resume";
-      resume.innerHTML = "Return to schedule";
-      resume.onclick = close.onclick;
-      overview.insertBefore(resume, list);
-    }
+    var resume = document.createElement("button");
+    resume.className = "resume";
+    resume.innerHTML = "Return to schedule";
+    resume.onclick = function () { showOverview(null); };
+    overview.insertBefore(resume, list);
     showSimple = service ? null : function () {
-      cancelLoad();
       prefs["prayer-format"] = "simple";
       preferences(panel, root);
-      manual = pinned;
-      open(-1);
+      showOverview(pinned);
       return false;
     };
     var holder = reader || document.body;

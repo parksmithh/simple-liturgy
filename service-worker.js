@@ -54,6 +54,8 @@ const SHELL = [
   "./prayer-calendar.js?v=0.3.171",
   "./prayer-format-preference.js?v=0.3.171",
   "./psalm-preference.js?v=0.3.171",
+  "./reader-rules.js?v=0.3.171",
+  "./reader-sections.js?v=0.3.171",
   "./reading-pack-loader.js?v=0.3.171",
   "./scripture-pack-loader.js?v=0.3.171",
   "./scripture-preference.js?v=0.3.171",
@@ -291,12 +293,15 @@ async function rangedPackResponse(request) {
   return new Response(bytes.slice(start, end + 1), { status: 206, headers });
 }
 
+function isKindlePath(pathname) {
+  return pathname === KINDLE_PATH || pathname.startsWith(KINDLE_PATH + "/");
+}
+
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   // The daily HTML pages must never fall back to the installed app shell.
-  if (url.origin === self.location.origin &&
-      (url.pathname === KINDLE_PATH || url.pathname.startsWith(KINDLE_PATH + "/"))) return;
+  if (url.origin === self.location.origin && isKindlePath(url.pathname)) return;
 
   if ((url.pathname === PACK_PATH || url.pathname === FULL_OFFICE_PACK_PATH)
     && event.request.headers.has("range")) {

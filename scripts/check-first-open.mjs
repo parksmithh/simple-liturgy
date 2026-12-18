@@ -45,7 +45,7 @@ for (const handoff of ["controller", "stamp", "bad step", "bad choice", "differe
   first.draft.step = handoff === "bad step" ? 6 : 4;
   first.draft.scripture = handoff === "bad choice" ? "other" : "kjv";
   first.save(handoff !== "ordinary" && handoff !== "stamp");
-  if (handoff === "different attempt") storage.setItem("simple-liturgy.first-open", "another");
+  if (handoff === "different attempt") storage.setItem("simple-liturgy.first-open", "active-other");
   const next = start({ controlled: true, stamp: handoff === "stamp" ? "234" : null });
   if (["controller", "stamp"].includes(handoff)) {
     assert.deepEqual(next.draft, first.draft);
@@ -70,3 +70,27 @@ assert.match(prayerSummary(choices, at(21)), /Compline.*Traditional.*WEB/);
 assert.match(prayerSummary(choices, at(4)), /Morning Prayer.*WEB/);
 assert.match(prayerSummary({ ...choices, format: "simple", scripture: "kjv" }, at(8)), /Simple Prayer.*KJV/);
 assert.match(prayerSummary({ ...choices, scripture: "off", noondayEnabled: true }, at(10)), /Noonday Prayer.*references/);
+
+for (const controlled of [true, false]) {
+  const { storage, start } = fixture();
+  if (!controlled) storage.setItem("simple-liturgy.scripture", "off");
+  storage.setItem = () => { throw Error("quota"); };
+  assert.equal(start({ controlled }).legacy, true, "returning readers retain timed offers with read-only storage");
+}
+{
+  const { start, session } = fixture();
+  session.setItem = () => { throw Error("quota"); };
+  assert(!start().draft, "unavailable tab storage bypasses setup");
+}
+{
+  const { start, session } = fixture();
+  const visit = start();
+  visit.save(true);
+  visit.draft.step = 4;
+  visit.save();
+  const resumed = start();
+  assert.equal(resumed.draft.step, 4, "edits while navigation starts retain the handoff");
+  session.setItem = () => { throw Error("quota"); };
+  assert.equal(resumed.save(), false);
+  assert.equal(session.getItem("simple-liturgy.first-open"), null, "a failed save cannot leave a stale draft");
+}

@@ -464,8 +464,8 @@ function beginFullOfficeHydration(today) {
   return fullOfficeHydration;
 }
 
-function prepareScheduledFullOffice(date = new Date()) {
-  if (!isFullOfficeService(scheduleAt(date))) return;
+function prepareFullOffice(date = new Date()) {
+  if (prayerFormat !== "full") return;
   const today = localIsoDate(date);
   ensureFullOfficeContentForDate(dateWithOffset(today, state.offset)).then(content => {
     if (bundle && collects) render();
@@ -559,7 +559,7 @@ function setSettingsOpen(open) {
 }
 
 syncPrayerFormatStatus();
-prepareScheduledFullOffice(initialServiceTime);
+prepareFullOffice(initialServiceTime);
 
 const feastDateFormatter = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
@@ -1833,7 +1833,7 @@ function applyPrayerFormat(format, now = new Date()) {
   fullOfficeDocumentCache.clear();
   syncPrayerFormatStatus();
   const nextService = scheduleAt(now);
-  if (isFullOfficeService(nextService)) prepareScheduledFullOffice(now);
+  prepareFullOffice(now);
   activateService(serviceWithContentFallback(nextService, localIsoDate(now)));
   if (bundle && collects) render();
 }
@@ -1878,7 +1878,7 @@ function finishSetup(draft) {
 function applyTimedOfficePreference(office, enabled, now = new Date()) {
   updateTimedOffice(office, enabled, now);
   const nextService = scheduleAt(now);
-  if (isFullOfficeService(nextService)) prepareScheduledFullOffice(now);
+  if (isFullOfficeService(nextService)) prepareFullOffice(now);
   activateService(serviceWithContentFallback(nextService, localIsoDate(now)));
   if (bundle && collects) render();
 }
@@ -1992,7 +1992,7 @@ function refreshAt(date, rescheduleTimer = true) {
     return;
   }
   const scheduledService = scheduleAt(date);
-  if (isFullOfficeService(scheduledService)) prepareScheduledFullOffice(date);
+  if (isFullOfficeService(scheduledService)) prepareFullOffice(date);
   if (fullOfficePreview || simpleOfficePreview) {
     const marker = fullOfficePreviewMarker || simpleOfficePreviewMarker;
     const previewExpired = marker !== fullOfficeMarkerAt(date) && marker !== localIsoDate(date);

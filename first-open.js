@@ -23,13 +23,14 @@ export function startFirstOpen({ storage, session, controlled, stamp = null, sho
   let saved;
   try { saved = JSON.parse(session.getItem(KEY)); } catch {}
   try { session.removeItem(KEY); } catch {}
+  let takeover = false;
   let attempt;
   let draft;
   try {
     const marker = storage.getItem(KEY);
     if (marker === null) {
       if (controlled || hasSettings()) {
-        storage.setItem(KEY, "legacy");
+        try { storage.setItem(KEY, "legacy"); } catch {}
         return { legacy: true };
       }
       // Probe durable storage before interrupting a reader in private mode.
@@ -48,14 +49,23 @@ export function startFirstOpen({ storage, session, controlled, stamp = null, sho
     } else {
       return { legacy: marker === "legacy" };
     }
+    if (!save()) return {};
     show();
     storage.setItem(KEY, attempt);
   } catch {
+    try { session.removeItem(KEY); } catch {}
     return {};
   }
 
-  function save(takeover = false) {
-    try { session.setItem(KEY, JSON.stringify({ attempt, stamp, takeover, draft })); } catch {}
+  function save(workerChanged = false) {
+    takeover ||= workerChanged;
+    const snapshot = JSON.stringify({ attempt, stamp, takeover, draft });
+    try {
+      session.setItem(KEY, snapshot);
+      if (session.getItem(KEY) === snapshot) return true;
+    } catch {}
+    try { session.removeItem(KEY); } catch {}
+    return false;
   }
 
   function finish(completed) {
@@ -69,7 +79,6 @@ export function startFirstOpen({ storage, session, controlled, stamp = null, sho
     return true;
   }
 
-  save();
   return { draft, save, finish };
 }
 
@@ -115,6 +124,11 @@ export function offerFirstOpen({ dialog, storage, session, worker, onExit }) {
     if (summary.textContent !== text) summary.textContent = text;
   }
 
+  const warning = dialog.querySelector("[data-draft-warning]");
+  function saveDraft(workerChanged = false) {
+    warning.hidden = visit.save(workerChanged);
+  }
+
   function updateChoices() {
     const simple = draft.format === "simple";
     dialog.querySelector(".setup-psalms").hidden = !simple;
@@ -122,7 +136,7 @@ export function offerFirstOpen({ dialog, storage, session, worker, onExit }) {
       ? "In Simple Prayer, this choice applies to Bible readings and Psalms."
       : "In Traditional Prayer, this choice applies to Bible readings. The Psalms come from the prayer book.";
     refresh();
-    visit.save();
+    saveDraft();
   }
 
   function display(step) {
@@ -136,10 +150,15 @@ export function offerFirstOpen({ dialog, storage, session, worker, onExit }) {
     dialog.scrollTop = 0;
   }
 
-  const handoff = () => visit.save(true);
+  const handoff = () => saveDraft(true);
+  const onPageShow = event => {
+    if (event.persisted) exit(false);
+  };
+  window.addEventListener("pageshow", onPageShow);
   worker?.addEventListener("controllerchange", handoff);
   function exit(completed) {
     if (!dialog.open) return;
+    window.removeEventListener("pageshow", onPageShow);
     worker?.removeEventListener("controllerchange", handoff);
     const current = visit.finish(completed);
     dialog.close();

@@ -115,15 +115,15 @@ function directStorage(name) {
 const persistentStore = directStorage("localStorage");
 const localStore = browserStorage("localStorage");
 const sessionStore = browserStorage("sessionStorage");
-const setupDialog = document.querySelector("#first-open");
+const setupPage = document.querySelector("main#first-open");
 const setup = offerFirstOpen({
   storage: persistentStore,
-  dialog: setupDialog,
+  page: setupPage,
   session: directStorage("sessionStorage"),
   worker: navigator.serviceWorker,
   onExit: finishSetup,
 });
-if (setupDialog?.open) screen.setAttribute("aria-live", "off");
+reader.hidden = setupPage?.hidden === false;
 const prayerSchedule = bindPrayerReminderSettings({
   controls: prayerReminderControls,
   button: createPrayerRemindersButton,
@@ -171,7 +171,7 @@ function kickIosPwaTopBlur() {
 const installTooltipMedia = window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse)");
 let installTooltipDismissed = sessionStore.getItem(INSTALL_TOOLTIP_SESSION_KEY) === "true";
 function syncInstallTooltip() {
-  document.documentElement.classList.toggle("install-tooltip-active", !setupDialog?.open && !installedPwa && installTooltipMedia.matches && !installTooltipDismissed);
+  document.documentElement.classList.toggle("install-tooltip-active", setupPage?.hidden !== false && !installedPwa && installTooltipMedia.matches && !installTooltipDismissed);
 }
 syncInstallTooltip();
 const previousControl = document.querySelector("#previous-control");
@@ -1627,7 +1627,7 @@ function hasReadingSelection() {
 }
 
 window.addEventListener("keydown", event => {
-  if (setupDialog?.open || !settingsPage.hidden || !bundle || !collects || reader.classList.contains("full-office-loading-active") || installDialog.open || timedOfficeOnboarding.isOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (reader.hidden || !bundle || !collects || reader.classList.contains("full-office-loading-active") || installDialog.open || timedOfficeOnboarding.isOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
   if (event.key === "Enter" && event.target instanceof Element && event.target.closest("button, a")) return;
   if (hasReadingSelection() || event.shiftKey) return;
@@ -1851,6 +1851,7 @@ function updateTimedOffice(office, enabled, now) {
 }
 
 function finishSetup(draft) {
+  reader.hidden = false;
   const now = new Date();
   if (draft) {
     const format = setPrayerFormat(prayerFormatContext, draft.format);
@@ -1870,7 +1871,6 @@ function finishSetup(draft) {
   } else {
     refreshAt(now);
   }
-  screen.setAttribute("aria-live", "polite");
   syncInstallTooltip();
   readerMenu.focus({ preventScroll: true });
 }

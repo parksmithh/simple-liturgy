@@ -1735,7 +1735,8 @@ check("prayer reminder calendar can be generated", () => {
 });
 
 check("first open offers independent Settings choices in the offline reader", () => {
-  const setup = indexHtml.match(/<dialog id="first-open"[\s\S]*?<\/dialog>/)?.[0] || "";
+  const setup = indexHtml.match(/<main id="first-open"[^>]* hidden>[\s\S]*?<\/main>/)?.[0];
+  assert(setup, "first open is a separate page, hidden until a first visit");
   const groups = { format: "prayer-format", scripture: "scripture-mode", psalms: "psalm-display" };
   const values = name => [...indexHtml.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, "g"))].map(match => match[1]);
   for (const [name, setting] of Object.entries(groups)) {

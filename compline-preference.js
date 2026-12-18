@@ -1,8 +1,8 @@
 import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.171";
+import { timedOffices, inOfficeHours } from "./reader-rules.js?v=0.3.171";
 
-const STORAGE_KEY = "simple-liturgy.compline-enabled";
-const COMPLINE_START_HOUR = 21;
-export const COMPLINE_END_HOUR = 4;
+const { key: STORAGE_KEY, start: COMPLINE_START_HOUR } = timedOffices.compline;
+export const COMPLINE_END_HOUR = timedOffices.compline.end;
 
 export function initializeComplinePreference({ control, storage }) {
   const enabled = storage.getItem(STORAGE_KEY) === "true";
@@ -26,20 +26,18 @@ export function bindComplinePreference({ control, storage, onChange }) {
 }
 
 export function complineServiceAt(date = new Date(), enabled = true) {
-  if (!enabled) return "daily";
-  const hour = date.getHours();
-  return hour >= COMPLINE_START_HOUR || hour < COMPLINE_END_HOUR ? "compline" : "daily";
+  return enabled && inOfficeHours(date, timedOffices.compline) ? "compline" : "daily";
 }
 
 export function complinePreviewRelation(date = new Date()) {
   const compline = new Date(date);
-  compline.setHours(21, 0, 0, 0);
+  compline.setHours(COMPLINE_START_HOUR, 0, 0, 0);
   return date < compline ? "future" : "past";
 }
 
 function complinePreviewPeriodAt(date = new Date(), enabled = true) {
   if (complineServiceAt(date, enabled) === "compline") return "compline";
-  return date.getHours() < 21 ? "before-compline" : "after-compline";
+  return date.getHours() < COMPLINE_START_HOUR ? "before-compline" : "after-compline";
 }
 
 export function complinePreviewMarkerAt(date = new Date(), enabled = true) {

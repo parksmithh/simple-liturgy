@@ -127,7 +127,7 @@ const STAGING_ACTIVATE = `self.addEventListener("activate", event => {
     for (const client of windows) {
       if (typeof client.navigate !== "function") continue;
       const next = new URL(client.url);
-      if (next.pathname === KINDLE_PATH || next.pathname.startsWith(KINDLE_PATH + "/")) continue;
+      if (isKindlePath(next.pathname)) continue;
       // A new URL cannot be satisfied by the iOS standalone page snapshot.
       // Do not await navigate(): waiting for that load inside activate deadlocks,
       // because the load cannot finish until this worker finishes activating.

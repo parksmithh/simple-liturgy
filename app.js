@@ -153,10 +153,7 @@ function kickIosPwaTopBlur() {
   });
 }
 const installTooltipMedia = window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse)");
-let installTooltipDismissed = false;
-try {
-  installTooltipDismissed = sessionStore.getItem(INSTALL_TOOLTIP_SESSION_KEY) === "true";
-} catch {}
+let installTooltipDismissed = sessionStore.getItem(INSTALL_TOOLTIP_SESSION_KEY) === "true";
 function syncInstallTooltip() {
   document.documentElement.classList.toggle("install-tooltip-active", !installedPwa && installTooltipMedia.matches && !installTooltipDismissed);
 }
@@ -1899,9 +1896,7 @@ feastList.addEventListener("click", event => {
 });
 installTooltip.addEventListener("click", () => {
   installTooltipDismissed = true;
-  try {
-    sessionStore.setItem(INSTALL_TOOLTIP_SESSION_KEY, "true");
-  } catch {}
+  sessionStore.setItem(INSTALL_TOOLTIP_SESSION_KEY, "true");
   syncInstallTooltip();
 });
 installTooltipMedia.addEventListener?.("change", syncInstallTooltip);

@@ -153,16 +153,19 @@ function officeTabs(date, service) {
   }).join("") + "</div>";
 }
 
-function dailyPrayer(view, readPassage, icon, settings, kjv, document) {
-  const service = document?.service;
-  const { date, feast, label, year, prayer, psalms } = view;
-  const title = dateFormat.format(new Date(date));
-  const simple = simpleSections(view).flatMap(part => {
+function kindleSections(view) {
+  return simpleSections(view).flatMap(part => {
     if (part.key !== "PS") return [part];
     return Object.entries(part.psalms).filter(([, text]) => text && text !== "-").map(([id, text]) => ({
       id, label: PSALM_OFFICE_LABELS[id] + " Psalms", citation: text, reference: psalmTokensToCitation(text),
     }));
   });
+}
+
+function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document) {
+  const service = document?.service;
+  const { date, feast, label, year, prayer, psalms } = view;
+  const title = dateFormat.format(new Date(date));
   const prayerText = value => `<div class="text prayer"><p>${escapeHtml(value).replaceAll("\n", "<br>")}</p></div>`;
   const isPsalm = key => key === "morning" || key === "evening";
   function scripture(key, name, text, citation = text) {
@@ -195,7 +198,7 @@ function dailyPrayer(view, readPassage, icon, settings, kjv, document) {
     const description = symbol ? ` aria-label="${escapeHtml(name)} ${escapeHtml(text)}"` : "";
     return `<a href="#${key}"${description}>${label}${value}</a>`;
   }).join("\n");
-  const psalmPair = simple.filter(part => isPsalm(part.id))
+  const psalmPair = service ? "" : simple.filter(part => isPsalm(part.id))
     .map(({ id, citation }) => `<span>${psalmOfficeIcon(id)}${escapeHtml(citation)}</span>`).join("");
   const sections = parts.map(([key, name, text, content, title = name]) => {
     const office = value => `<span class="one">${escapeHtml(value)}</span>`;
@@ -272,7 +275,8 @@ export async function buildKindle(output = join(root, "kindle")) {
       await writeFile(join(output, date + suffix), content);
     }
     const dated = { ...view, prev: dates[index - 1] || "", next: dates[index + 1] || "" };
-    const render = document => dailyPrayer(dated, readPassage, icons.get(asset), settings, translations, document);
+    const simple = kindleSections(dated);
+    const render = document => dailyPrayer(dated, simple, readPassage, icons.get(asset), settings, translations, document);
     await writeDay(".html", render());
     const day = bundle.dates.get(date);
     for (const service of ["morning", "evening"]) {

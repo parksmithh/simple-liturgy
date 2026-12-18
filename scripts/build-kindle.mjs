@@ -14,7 +14,7 @@ import { officeDocumentToViewSections } from "../office-document.js";
 import { calendarEventIconAssetPath } from "../pixel-art.js";
 import { decorateScriptureVerses, psalmTokensToCitation, scripturePageShowsCitation } from "../scripture-reading.js";
 import { resolveCitation, unavailableNote } from "../scripture-resolve.js";
-import { appVersionLabel } from "../version.js";
+import { BUILD_ID, appVersionLabel } from "../version.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
@@ -27,6 +27,7 @@ const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: 
 export async function kindleScript() {
   const result = await build({
     entryPoints: [join(root, "kindle/today.js")],
+    define: { READER_BUILD: JSON.stringify(BUILD_ID) },
     bundle: true, format: "iife", target: "es5", minify: true, write: false,
   });
   return result.outputFiles[0].text;
@@ -35,14 +36,14 @@ export async function kindleScript() {
 function page(title, body, { dated = false } = {}) {
   // Drop indentation between tags to leave room for the inline Psalm icons.
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-build="${BUILD_ID}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>${escapeHtml(title)} · Simple Liturgy</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="reader.min.css">${dated ? '\n  <script defer src="today.min.js"></script>' : ""}
+  <link rel="stylesheet" href="reader.min.css?v=${BUILD_ID}">${dated ? `<script defer src="today.min.js?v=${BUILD_ID}"></script>` : ""}
 </head>
 <body>
 ${body}
@@ -98,6 +99,7 @@ ${card("prayer-format", "Morning and Evening Prayer", "Traditional includes the 
 ${card("scripture", "Scripture text", "Off shows lesson citations. WEB and KJV include the text.")}
 ${card("psalm", "Simple Liturgy Psalms", "Psalm text follows the time of day.")}
 <a href="./?calendar">Calendar</a>
+<p class="version">${appVersionLabel()}</p>
 </div>`;
 }
 
@@ -279,7 +281,7 @@ export async function buildKindle(output = join(root, "kindle")) {
       });
       await writeDay(`.${service}.html`, render(document));
     }
-    await writeDay(".kjv.json", JSON.stringify({ date, readings: translations }));
+    await writeDay(".kjv.json", JSON.stringify({ date, build: BUILD_ID, readings: translations }));
     const year = date.slice(0, 4);
     if (!years.has(year)) years.set(year, []);
     years.get(year).push(date);
@@ -295,9 +297,9 @@ ${masthead("./", "Today")}
 <p id="today"></p>
 <h1>Choose a year</h1>
 <div class="calendar">${links.join(" ")}</div>
-</div>
 <p class="version">${appVersionLabel()}</p>
-<script src="today.min.js"></script>`);
+</div>
+<script src="today.min.js?v=${BUILD_ID}"></script>`);
   await writeFile(join(output, "index.html"), index);
 }
 

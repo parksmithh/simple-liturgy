@@ -3,6 +3,13 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
 // Keep the bookmark on /kindle/. Everything linked from here also works
 // without scripts, including the dated page we load into the reader.
 (function () {
+  // READER_BUILD is supplied by the generator, including on staging.
+  var build = READER_BUILD;
+  if (document.documentElement.getAttribute("data-build") !== build) {
+    var message = document.getElementById("today");
+    if (message) message.innerHTML = '<a href="?refresh=' + new Date().getTime() + '">Refresh reader</a>';
+    return;
+  }
   // Use the saved paper color while the selected day is still loading.
   var systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
   function darkMode(theme) {
@@ -34,7 +41,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
   var reader = document.getElementById("reader");
   var traditional = saved("prayer-format") === "full";
   var pending, refreshOffice, officeTimer, showSimple, applyTheme, fitHome;
-  var kjv, loadingKjv, refreshKjv;
+  var kjv, loadingKjv, refreshKjv, changedBuild;
   var prefs = {};
   if (systemDark && systemDark.addListener) systemDark.addListener(function () {
     if (applyTheme) applyTheme();
@@ -70,7 +77,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
   loadOffice(traditional ? scheduledOffice() : "", false, location.hash);
 
   function getText(xhr, file, receive) {
-    xhr.open("GET", file, true);
+    xhr.open("GET", file + "?v=" + build, true);
     // Older WebKit may not enforce XMLHttpRequest.timeout.
     var timer = window.setTimeout(function () {
       xhr.onreadystatechange = null;
@@ -85,9 +92,13 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
     xhr.send(null);
   }
 
+  function officeFile(date, service) {
+    return date + (service ? "." + service : "") + ".html";
+  }
+
   function loadOffice(service, manual, hash, date) {
     date = date || day;
-    var file = date + (service ? "." + service : "") + ".html";
+    var file = officeFile(date, service);
     var status = document.getElementById("today");
     if (!window.XMLHttpRequest || !status) {
       location.replace(file);
@@ -105,7 +116,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
       pending = null;
       var body = page.match(/<body>([\s\S]+)<\/body>/);
       var office = page.match(/data-service="([^"]+)"/);
-      if (!body || page.indexOf('datetime="' + date + '"') < 0 || (office ? office[1] : "") !== service) {
+      if (!body || page.indexOf('data-build="' + build + '"') < 0 || page.indexOf('datetime="' + date + '"') < 0 || (office ? office[1] : "") !== service) {
         status.innerHTML = "Unable to load. " + link +
           (service ? ' · <a id="use-simple" href="' + date + '.html#readings">Simple Prayer</a>' : "");
         if (service && showSimple) document.getElementById("use-simple").onclick = showSimple;
@@ -116,6 +127,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
       if (day !== date) {
         day = date;
         kjv = null;
+        changedBuild = false;
         if (loadingKjv) loadingKjv.abort();
         loadingKjv = null;
       }
@@ -163,6 +175,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
 
   function loadKjv() {
     if (loadingKjv || kjv || !window.XMLHttpRequest || !window.JSON) return;
+    changedBuild = false;
     var xhr = loadingKjv = new XMLHttpRequest();
     getText(xhr, day + ".kjv.json", function (body) {
       if (xhr !== loadingKjv) return;
@@ -170,7 +183,8 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
       if (body) {
         try {
           var data = JSON.parse(body);
-          if (data.date === day && data.readings) kjv = data.readings;
+          changedBuild = data.build && data.build !== build;
+          if (data.build === build && data.date === day && data.readings) kjv = data.readings;
         } catch (ignored) {}
       }
       refreshKjv();
@@ -259,7 +273,10 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
       var retry = mode === "kjv" && !loadingKjv;
       block.innerHTML = '<h3 class="cite">' + citation + '</h3>' +
         (mode === "web" ? unavailableNote() : scriptureStatus(retry));
-      if (retry) {
+      if (retry && changedBuild) {
+        block.innerHTML += ' <a href="' + officeFile(day, service) + '?refresh=' + new Date().getTime() +
+          '#' + part.id + '">Refresh reader</a>';
+      } else if (retry) {
         var button = document.createElement("button");
         button.innerHTML = "Retry";
         button.onclick = function (event) {
@@ -407,6 +424,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, scripture
       selection.addRange(range);
     }
     function tap(event) {
+      if (event && event.target && event.target.tagName === "A") return;
       if (skipTap || activeSelection()) {
         skipTap = false;
         return;

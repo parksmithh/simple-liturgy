@@ -73,6 +73,10 @@ Without JavaScript, choose a year and day. Check the links to Simple, Morning Pr
 
 When testing the homepage with a Kindle user agent, check the actual network requests. A redirect alone can still let the browser preload the full app. Keep the app styles and module behind the browser check and the Kindle pages outside the service worker's navigation fallback.
 
+Compare web settings, the Kindle bookmark and a direct dated page. All three should show the same full build ID. Keep a Kindle reading open during a staging update. Only the web app should reload. An older Kindle page should offer a direct link if the next day or translation belongs to the new build. Check that retrying an interrupted KJV download keeps the citation and restores the current reading.
+
+The two readers share section order, preferences, office cutoffs and page-turn rules. The web app retains seasonal color, offline packs, Noonday, Compline and feast browsing. The Kindle generator bundles the shared rules into a classic script and keeps the calendar and dated links available without scripting.
+
 ### Look at stacked `main`
 
 After merge, `main` publishes to [staging.simpleliturgy.com](https://staging.simpleliturgy.com). Give the tester the staging URL for each surface the change touches. Do not use localhost or [simpleliturgy.com](https://simpleliturgy.com) for this look.

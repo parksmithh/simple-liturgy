@@ -148,7 +148,8 @@ h3 { font-size: 2.4em; line-height: 1.12; margin-top: .32em; }
 .contents:before { content: ""; display: block; border-top: 2px solid; }
 .paged #hint { display: block; min-height: 48px; width: 100%; text-align: center; }
 .reading #hint, .settings #hint { display: none; }
-.settings .version { display: block; text-align: center; margin: .8em auto; }
+.version { word-wrap: break-word; }
+.settings .version { font-size: 12px; display: block; text-align: center; margin: .8em auto; }
 .masthead { padding: .6em 0 1em; }
 .masthead a { float: right; }
 .calendar a, .back, .end a { display: inline-block; min-width: 1.5em; padding: .7em .38em; text-align: center; }

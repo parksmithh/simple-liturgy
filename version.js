@@ -1,6 +1,8 @@
 export const APP_VERSION = "0.3.171";
 export const APP_CHANNEL = "production";
 
+export const BUILD_ID = APP_VERSION;
+
 export function appVersionLabel() {
-  return `Version ${APP_VERSION}${APP_CHANNEL === "staging" ? " · Staging" : ""}`;
+  return `Version ${BUILD_ID}${APP_CHANNEL === "staging" ? " · Staging" : ""}`;
 }

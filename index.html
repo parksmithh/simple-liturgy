@@ -58,14 +58,14 @@
   <meta name="twitter:image" content="https://simpleliturgy.com/assets/og-simple-liturgy.png?v=3">
   <meta name="twitter:image:alt" content="Simplified Simple Liturgy reader showing Psalms, Old Testament, New Testament, and Gospel citations">
   <title>Simple Liturgy | BCP 1979 Daily Office Reader</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.3.171">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=0.3.171">
-  <link rel="icon" href="./icon.svg?v=0.3.171" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.3.172">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=0.3.172">
+  <link rel="icon" href="./icon.svg?v=0.3.172" type="image/svg+xml">
   <!-- Keep the preload scanner from downloading the app during a Kindle redirect. -->
   <template id="app-assets">
-    <link rel="stylesheet" blocking="render" href="./design-tokens.css?v=0.3.171">
-    <link rel="stylesheet" blocking="render" href="./app.css?v=0.3.171">
-    <link rel="modulepreload" href="./app.js?v=0.3.171">
+    <link rel="stylesheet" blocking="render" href="./design-tokens.css?v=0.3.172">
+    <link rel="stylesheet" blocking="render" href="./app.css?v=0.3.172">
+    <link rel="modulepreload" href="./app.js?v=0.3.172">
   </template>
   <script>
     if (!useKindleReader) document.head.appendChild(document.getElementById("app-assets").content);
@@ -108,6 +108,13 @@
         <label><input type="radio" name="theme" value="system" checked> <span>System</span></label>
       </fieldset>
       <p class="settings-note">System follows your device appearance automatically.</p>
+      <fieldset class="settings-options font-options">
+        <legend>Reading font</legend>
+        <label><input type="radio" name="reading-font" value="serif" checked> <span aria-hidden="true">Aa</span>Serif</label>
+        <label><input type="radio" name="reading-font" value="sans-serif"> <span aria-hidden="true">Aa</span>Sans-serif</label>
+        <label><input type="radio" name="reading-font" value="monospace"> <span aria-hidden="true">Aa</span>Monospace</label>
+      </fieldset>
+      <p class="font-preview">The Lord is my shepherd.</p>
     </section>
 
     <section class="settings-card timed-office-settings" aria-labelledby="liturgies-settings-title">
@@ -489,7 +496,7 @@
   </dialog>
 
   <script type="module">
-    if (!useKindleReader) import("./app.js?v=0.3.171");
+    if (!useKindleReader) import("./app.js?v=0.3.172");
   </script>
 </body>
 </html>

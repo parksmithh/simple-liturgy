@@ -1,5 +1,5 @@
-import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.171";
-import { timedOffices, inOfficeHours } from "./reader-rules.js?v=0.3.171";
+import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.172";
+import { timedOffices, inOfficeHours } from "./reader-rules.js?v=0.3.172";
 
 const { key: STORAGE_KEY, start: COMPLINE_START_HOUR } = timedOffices.compline;
 export const COMPLINE_END_HOUR = timedOffices.compline.end;

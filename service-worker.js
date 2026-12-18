@@ -1,16 +1,16 @@
-const CACHE = "daily-office-reader-v0.3.171";
+const CACHE = "daily-office-reader-v0.3.172";
 const CACHE_PREFIX = "daily-office-reader-v";
 const RELEASE_MARKER = `?v=${CACHE.slice(CACHE_PREFIX.length)}`;
 const KINDLE_PATH = new URL("./kindle", self.registration.scope).pathname;
 const CONTENT_ROOT = self.registration.scope.endsWith("/web/") ? "../" : "./";
-const PACK_URL = `${CONTENT_ROOT}firmware/circuitpython/readings.active.jsonl?v=0.3.171`;
-const PACK_INDEX_URL = `${CONTENT_ROOT}firmware/circuitpython/readings.active.idx?v=0.3.171`;
-const COLLECTS_URL = `${CONTENT_ROOT}data/collects/collects.json?v=0.3.171`;
-const SCRIPTURE_WEB_URL = `${CONTENT_ROOT}data/scripture/engwebp.json?v=0.3.171`;
-const SCRIPTURE_KJV_URL = `${CONTENT_ROOT}data/scripture/eng-kjv.json?v=0.3.171`;
-const RITE_TWO_URL = `${CONTENT_ROOT}data/daily-office/rite-two.json?v=0.3.171`;
-const FULL_OFFICE_INDEX_URL = "./dor-engine/daily-office-content.index.json?v=0.3.171";
-const FULL_OFFICE_PACK_URL = "./dor-engine/daily-office-content.active.jsonl?v=0.3.171";
+const PACK_URL = `${CONTENT_ROOT}firmware/circuitpython/readings.active.jsonl?v=0.3.172`;
+const PACK_INDEX_URL = `${CONTENT_ROOT}firmware/circuitpython/readings.active.idx?v=0.3.172`;
+const COLLECTS_URL = `${CONTENT_ROOT}data/collects/collects.json?v=0.3.172`;
+const SCRIPTURE_WEB_URL = `${CONTENT_ROOT}data/scripture/engwebp.json?v=0.3.172`;
+const SCRIPTURE_KJV_URL = `${CONTENT_ROOT}data/scripture/eng-kjv.json?v=0.3.172`;
+const RITE_TWO_URL = `${CONTENT_ROOT}data/daily-office/rite-two.json?v=0.3.172`;
+const FULL_OFFICE_INDEX_URL = "./dor-engine/daily-office-content.index.json?v=0.3.172";
+const FULL_OFFICE_PACK_URL = "./dor-engine/daily-office-content.active.jsonl?v=0.3.172";
 const FULL_OFFICE_CONTENT = [
   RITE_TWO_URL,
   FULL_OFFICE_INDEX_URL,
@@ -33,43 +33,43 @@ const SHELL = [
   "./LICENSE.md",
   "./NOTICE",
   "./CONTRIBUTING.md",
-  "./design-tokens.css?v=0.3.171",
-  "./app.css?v=0.3.171",
-  "./app.js?v=0.3.171",
-  "./first-open.js?v=0.3.171",
-  "./analytics.js?v=0.3.171",
-  "./bookmark-engine.js?v=0.3.171",
-  "./boundary-timer.js?v=0.3.171",
-  "./compline-preference.js?v=0.3.171",
-  "./daily-office-content.js?v=0.3.171",
-  "./daily-office.js?v=0.3.171",
-  "./eve-psalms.js?v=0.3.171",
-  "./feast-link-preference.js?v=0.3.171",
-  "./feast-wikipedia.js?v=0.3.171",
-  "./full-office-lifecycle.js?v=0.3.171",
-  "./lectionary.js?v=0.3.171",
-  "./noonday-preference.js?v=0.3.171",
-  "./office-schedule.js?v=0.3.171",
-  "./office-document.js?v=0.3.171",
-  "./pixel-art.js?v=0.3.171",
-  "./prayer-calendar.js?v=0.3.171",
-  "./prayer-format-preference.js?v=0.3.171",
-  "./psalm-preference.js?v=0.3.171",
-  "./reader-rules.js?v=0.3.171",
-  "./reader-sections.js?v=0.3.171",
-  "./reading-pack-loader.js?v=0.3.171",
-  "./scripture-pack-loader.js?v=0.3.171",
-  "./scripture-preference.js?v=0.3.171",
-  "./scripture-reading.js?v=0.3.171",
-  "./scripture-resolve.js?v=0.3.171",
-  "./theme.js?v=0.3.171",
-  "./timed-office-onboarding.js?v=0.3.171",
-  "./version.js?v=0.3.171",
-  "./manifest.webmanifest?v=0.3.171",
-  "./icon.svg?v=0.3.171",
-  "./apple-touch-icon.png?v=0.3.171",
-  "./icon-192.png?v=0.3.171",
-  "./icon-512.png?v=0.3.171",
+  "./design-tokens.css?v=0.3.172",
+  "./app.css?v=0.3.172",
+  "./app.js?v=0.3.172",
+  "./first-open.js?v=0.3.172",
+  "./analytics.js?v=0.3.172",
+  "./bookmark-engine.js?v=0.3.172",
+  "./boundary-timer.js?v=0.3.172",
+  "./compline-preference.js?v=0.3.172",
+  "./daily-office-content.js?v=0.3.172",
+  "./daily-office.js?v=0.3.172",
+  "./eve-psalms.js?v=0.3.172",
+  "./feast-link-preference.js?v=0.3.172",
+  "./feast-wikipedia.js?v=0.3.172",
+  "./full-office-lifecycle.js?v=0.3.172",
+  "./lectionary.js?v=0.3.172",
+  "./noonday-preference.js?v=0.3.172",
+  "./office-schedule.js?v=0.3.172",
+  "./office-document.js?v=0.3.172",
+  "./pixel-art.js?v=0.3.172",
+  "./prayer-calendar.js?v=0.3.172",
+  "./prayer-format-preference.js?v=0.3.172",
+  "./psalm-preference.js?v=0.3.172",
+  "./reader-rules.js?v=0.3.172",
+  "./reader-sections.js?v=0.3.172",
+  "./reading-pack-loader.js?v=0.3.172",
+  "./scripture-pack-loader.js?v=0.3.172",
+  "./scripture-preference.js?v=0.3.172",
+  "./scripture-reading.js?v=0.3.172",
+  "./scripture-resolve.js?v=0.3.172",
+  "./theme.js?v=0.3.172",
+  "./timed-office-onboarding.js?v=0.3.172",
+  "./version.js?v=0.3.172",
+  "./manifest.webmanifest?v=0.3.172",
+  "./icon.svg?v=0.3.172",
+  "./apple-touch-icon.png?v=0.3.172",
+  "./icon-192.png?v=0.3.172",
+  "./icon-512.png?v=0.3.172",
   "./assets/og-simple-liturgy.png?v=3",
   "./assets/liturgical-icons/liturgical-calendar/lit-01-solemnity.svg",
   "./assets/liturgical-icons/liturgical-calendar/lit-02-feast.svg",

@@ -1,6 +1,6 @@
-import { preference, preferences, timedOffices } from "./reader-rules.js?v=0.3.171";
-import { PRAYER_TIME_OPTIONS } from "./prayer-calendar.js?v=0.3.171";
-import { scheduledServiceAt } from "./office-schedule.js?v=0.3.171";
+import { preference, preferences, timedOffices } from "./reader-rules.js?v=0.3.172";
+import { PRAYER_TIME_OPTIONS } from "./prayer-calendar.js?v=0.3.172";
+import { scheduledServiceAt } from "./office-schedule.js?v=0.3.172";
 
 const KEY = "simple-liturgy.first-open";
 const readerKeys = [

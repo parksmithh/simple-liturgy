@@ -1,4 +1,4 @@
-import { preferences, preference } from "./reader-rules.js?v=0.3.171";
+import { preferences, preference } from "./reader-rules.js?v=0.3.172";
 
 const { key: STORAGE_KEY, choices } = preferences["scripture-mode"];
 const MODES = new Set(choices);

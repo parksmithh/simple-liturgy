@@ -105,21 +105,21 @@ function browserStorage(name) {
   };
 }
 // Analytics and reminders distinguish a temporary choice from a saved one.
-const persistentStore = {
-  getItem: key => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-  removeItem: key => window.localStorage.removeItem(key),
-};
+function directStorage(name) {
+  return {
+    getItem: key => window[name].getItem(key),
+    setItem: (key, value) => window[name].setItem(key, value),
+    removeItem: key => window[name].removeItem(key),
+  };
+}
+const persistentStore = directStorage("localStorage");
 const localStore = browserStorage("localStorage");
 const sessionStore = browserStorage("sessionStorage");
 const setupDialog = document.querySelector("#first-open");
 const setup = offerFirstOpen({
   storage: persistentStore,
-  session: {
-    getItem: key => window.sessionStorage.getItem(key),
-    setItem: (key, value) => window.sessionStorage.setItem(key, value),
-    removeItem: key => window.sessionStorage.removeItem(key),
-  },
+  dialog: setupDialog,
+  session: directStorage("sessionStorage"),
   worker: navigator.serviceWorker,
   onExit: finishSetup,
 });

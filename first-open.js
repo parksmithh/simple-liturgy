@@ -1,4 +1,4 @@
-import { preferences } from "./reader-rules.js?v=0.3.171";
+import { preference, preferences, timedOffices } from "./reader-rules.js?v=0.3.171";
 import { PRAYER_TIME_OPTIONS } from "./prayer-calendar.js?v=0.3.171";
 import { scheduledServiceAt } from "./office-schedule.js?v=0.3.171";
 
@@ -6,7 +6,7 @@ const KEY = "simple-liturgy.first-open";
 const readerKeys = [
   ...Object.values(preferences).map(option => option.key),
   ...Object.keys(PRAYER_TIME_OPTIONS).map(office => `simple-liturgy.prayer-reminders.${office}`),
-  "simple-liturgy.noonday-enabled", "simple-liturgy.compline-enabled",
+  ...Object.values(timedOffices).map(office => office.key),
   "simple-liturgy.feast-links-enabled", "simple-liturgy.analytics-enabled",
 ];
 
@@ -18,8 +18,6 @@ function validDraft(draft) {
     && typeof draft.noondayEnabled === "boolean" && typeof draft.complineEnabled === "boolean";
 }
 
-// The persistent marker survives updates. Only the presenting tab keeps a
-// draft, and only an automatic shell replacement may carry it across loads.
 export function startFirstOpen({ storage, session, controlled, stamp = null, show }) {
   const hasSettings = () => readerKeys.some(key => storage.getItem(key) !== null);
   let saved;
@@ -39,8 +37,8 @@ export function startFirstOpen({ storage, session, controlled, stamp = null, sho
       storage.removeItem(KEY + ".probe");
       attempt = `active-${Date.now()}-${Math.random()}`;
       draft = {
-        step: 1, format: preferences["prayer-format"].choices[0],
-        scripture: preferences["scripture-mode"].choices[0], psalms: preferences["psalm-display"].choices[0],
+        step: 1, format: preference("prayer-format"),
+        scripture: preference("scripture-mode"), psalms: preference("psalm-display"),
         noondayEnabled: false, complineEnabled: false,
       };
     } else if (marker.startsWith("active-") && saved?.attempt === marker && !hasSettings()
@@ -82,13 +80,12 @@ export function prayerSummary(draft, now) {
   if (service === "morning" || service === "evening") {
     return `You’ll open Traditional ${service === "morning" ? "Morning" : "Evening"} Prayer with ${readings}.`;
   }
-  const current = service === "compline" ? "Compline" : "Noonday Prayer";
+  const current = timedOffices[service].title;
   const usual = draft.format === "full" ? "Traditional Morning and Evening Prayer" : "Simple Prayer";
   return `You’ll open ${current} now. Your usual service is ${usual} with ${readings}.`;
 }
 
-export function offerFirstOpen({ storage, session, worker, onExit }) {
-  const dialog = document.querySelector("#first-open");
+export function offerFirstOpen({ dialog, storage, session, worker, onExit }) {
   const visit = startFirstOpen({
     storage, session,
     controlled: worker?.controller?.scriptURL === new URL("./service-worker.js", location.href).href,

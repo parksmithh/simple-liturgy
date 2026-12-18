@@ -1734,6 +1734,20 @@ check("prayer reminder calendar can be generated", () => {
   assert(!calendar.includes("Compline"), "disabled Compline should stay out");
 });
 
+check("first open offers independent Settings choices in the offline reader", () => {
+  const setup = indexHtml.match(/<dialog id="first-open"[\s\S]*?<\/dialog>/)?.[0] || "";
+  const groups = { format: "prayer-format", scripture: "scripture-mode", psalms: "psalm-display" };
+  const values = name => [...indexHtml.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, "g"))].map(match => match[1]);
+  for (const [name, setting] of Object.entries(groups)) {
+    const choices = values("setup-" + name);
+    assert(choices.length && choices.join() === values(setting).join(), `setup matches ${setting}`);
+  }
+  for (const [, name] of setup.matchAll(/<input [^>]*name="([^"]+)"/g)) {
+    assert(name.startsWith("setup-"), "setup must not join a Settings radio group");
+  }
+  assert(workerSource.includes(`./first-open.js?v=${APP_VERSION}`), "setup is in the cached shell");
+});
+
 check("scripture settings default Off and auto-fit", () => {
   assert(indexHtml.includes('name="scripture-mode" value="off" checked'), "Off must be the default scripture mode");
   assert(indexHtml.includes('name="scripture-mode" value="web"'), "WEB option must be present");

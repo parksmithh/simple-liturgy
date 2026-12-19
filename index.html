@@ -58,14 +58,14 @@
   <meta name="twitter:image" content="https://simpleliturgy.com/assets/og-simple-liturgy.png?v=3">
   <meta name="twitter:image:alt" content="Simplified Simple Liturgy reader showing Psalms, Old Testament, New Testament, and Gospel citations">
   <title>Simple Liturgy | BCP 1979 Daily Office Reader</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.3.176">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=0.3.176">
-  <link rel="icon" href="./icon.svg?v=0.3.176" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.3.177">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=0.3.177">
+  <link rel="icon" href="./icon.svg?v=0.3.177" type="image/svg+xml">
   <!-- Keep the preload scanner from downloading the app during a Kindle redirect. -->
   <template id="app-assets">
-    <link rel="stylesheet" blocking="render" href="./design-tokens.css?v=0.3.176">
-    <link rel="stylesheet" blocking="render" href="./app.css?v=0.3.176">
-    <link rel="modulepreload" href="./app.js?v=0.3.176">
+    <link rel="stylesheet" blocking="render" href="./design-tokens.css?v=0.3.177">
+    <link rel="stylesheet" blocking="render" href="./app.css?v=0.3.177">
+    <link rel="modulepreload" href="./app.js?v=0.3.177">
   </template>
   <script>
     if (!useKindleReader) document.head.appendChild(document.getElementById("app-assets").content);
@@ -191,6 +191,18 @@
         <label><input type="radio" name="psalm-display" value="by-time-of-day"> <span>By time of day</span></label>
       </fieldset>
       <p class="settings-note">Applies to Simple format overview grouping. Midnight to noon shows Morning Psalms; noon to midnight shows Evening Psalms. When WEB or KJV is selected, overview can stay Together while Psalm body text still follows time of day.</p>
+    </section>
+
+    <section class="settings-card epub-settings" aria-labelledby="epub-title">
+      <p class="eyebrow">E-reader downloads</p>
+      <h2 id="epub-title">Simple Prayer 2027</h2>
+      <p>Read one service a day, with morning and evening Psalms and the full Scripture readings. Download a book and transfer it to your e-reader to pray offline.</p>
+      <a href="./epub/simple-liturgy-2027-web.epub" download aria-label="Download Simple Prayer 2027, World English Bible (WEB), EPUB">
+        <span>World English Bible (WEB)</span><span>EPUB ↓</span>
+      </a>
+      <a href="./epub/simple-liturgy-2027-kjv.epub" download aria-label="Download Simple Prayer 2027, King James Version (KJV), EPUB">
+        <span>King James Version (KJV)</span><span>EPUB ↓</span>
+      </a>
     </section>
 
     <section class="settings-card prayer-schedule-settings" aria-labelledby="prayer-schedule-title">
@@ -509,7 +521,7 @@
   </dialog>
 
   <script type="module">
-    if (!useKindleReader) import("./app.js?v=0.3.176");
+    if (!useKindleReader) import("./app.js?v=0.3.177");
   </script>
 </body>
 </html>

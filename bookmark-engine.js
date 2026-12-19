@@ -389,14 +389,21 @@ export function controlModel(view) {
     const first = view.focus === view.focusOrder[0] && !view.focusPage;
     return [
       { event: "PREV_READING", label: first ? "Return to overview" : "Previous page or reading" },
-      { event: "OVERVIEW", label: "Return to contents" },
+      { event: "OVERVIEW", label: "Return to outline" },
       { event: "NEXT_READING", label: "Next page or reading" },
     ];
   }
-  const begin = { morning: "Begin Morning Prayer", evening: "Begin Evening Prayer" }[view.service];
+  const begin = {
+    morning: "Begin Morning Prayer",
+    evening: "Begin Evening Prayer",
+    noonday: "Begin Noonday Prayer",
+    compline: "Begin Compline",
+  }[view.service] || "Begin Simple Prayer";
   return [
     { event: "PREV_DAY", label: "Previous day" },
-    { event: "FOCUS", label: begin || "Tap to focus" },
+    view.todayRelation === "today"
+      ? { event: "FOCUS", label: begin }
+      : { event: "TODAY", label: "Today" },
     { event: "NEXT_DAY", label: "Next day" },
   ];
 }

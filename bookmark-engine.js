@@ -509,6 +509,16 @@ export function liturgicalSeason(label) {
   return label;
 }
 
+// Christmas Eve can coincide with Advent IV. Keep the day's appointments
+// and collect independent of the name shown in the calendar and reader.
+function christmasEveTitle(date) {
+  return date.endsWith("-12-24") ? "Christmas Eve" : null;
+}
+
+export function readerBanner(day) {
+  return day.feast || christmasEveTitle(day.date);
+}
+
 function seasonalTitleForDay(day) {
   const weekday = new Date(`${day.date}T12:00:00Z`).getUTCDay();
   if (day.label === "Ash Wednesday and Following" && weekday === 3) return "Ash Wednesday";
@@ -520,7 +530,7 @@ function seasonalTitleForDay(day) {
   if (day.label === "The Day of Pentecost" && weekday === 0) return "Day of Pentecost";
   if (day.label === "Trinity Sunday" && weekday === 0) return "Trinity Sunday";
   if (day.label === "Week of 1 Advent" && weekday === 0) return "First Sunday of Advent";
-  return null;
+  return christmasEveTitle(day.date);
 }
 
 export function upcomingFeastDays(bundle, today) {
@@ -1259,7 +1269,8 @@ function readerLeadHtml(view, serviceLabel, occasionType) {
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(date);
   const mediumDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(date);
   const occasionTypeAttribute = occasionType ? ` data-occasion-type="${occasionType}"` : "";
-  const feastBanner = view.feast ? `<span class="feast-banner"${occasionTypeAttribute}>${escapeHtml(view.feast)}</span>` : "";
+  const banner = readerBanner(view);
+  const feastBanner = banner ? `<span class="feast-banner"${occasionTypeAttribute}>${escapeHtml(banner)}</span>` : "";
   const previewRelation = view.todayRelation === "today"
     ? view.complinePreviewRelation || view.noondayPreviewRelation
     : null;

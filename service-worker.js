@@ -25,11 +25,17 @@ const FULL_OFFICE_PACK_PATH = new URL(FULL_OFFICE_PACK_URL, self.registration.sc
 const PACK_INDEX_PATH = new URL(PACK_INDEX_URL, self.registration.scope).pathname;
 const COLLECTS_PATH = new URL(COLLECTS_URL, self.registration.scope).pathname;
 const rangedPackBytes = new Map();
+// The previous release's HTML can still be fresh in the HTTP cache when
+// this worker takes control. Fetch the current entry pages before activation.
+function shellPage(path) {
+  return new Request(new URL(path, self.registration.scope), { cache: "reload" });
+}
+
 const SHELL = [
-  "./",
-  "./index.html",
-  "./privacy.html",
-  "./terms.html",
+  shellPage("./"),
+  shellPage("./index.html"),
+  shellPage("./privacy.html"),
+  shellPage("./terms.html"),
   "./LICENSE.md",
   "./NOTICE",
   "./CONTRIBUTING.md",

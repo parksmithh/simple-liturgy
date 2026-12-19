@@ -2,8 +2,8 @@ import {
   OFFICE_DOCUMENT_SCHEMA,
   structuralPageAnchor,
   validateOfficeDocument,
-} from "./office-document.js?v=0.3.175";
-import { christmasEveningPsalms, lessonCitation, psalmChoices } from "./lectionary.js?v=0.3.175";
+} from "./office-document.js?v=0.3.176";
+import { christmasEveningPsalms, lessonCitation, psalmChoices } from "./lectionary.js?v=0.3.176";
 
 const OFFICE_SOURCE = Object.freeze({
   morning: {

@@ -158,7 +158,7 @@ export function offerFirstOpen({ page, storage, session, worker, onExit }) {
     progress.textContent = `Step ${step} of ${panels.length}`;
     panels.forEach((panel, index) => { panel.hidden = index !== step - 1; });
     back.hidden = step === 1;
-    next.textContent = step === panels.length ? "Begin prayer" : panels[step - 1].dataset.next || "Continue";
+    next.textContent = step === panels.length ? "Begin prayer" : "Continue";
     updateChoices();
     panels[step - 1].querySelector("h1").focus({ preventScroll: true });
     page.scrollTop = 0;

@@ -1,7 +1,7 @@
 import { holdDelay, moved } from "./reader-rules.js?v=0.3.176";
 import { offerFirstOpen } from "./first-open.js?v=0.3.176";
 import { initializeAnalytics } from "./analytics.js?v=0.3.176";
-import { controlModel, createState, dateWithOffset, focusPageCounts, focusSwipeEvent, handle, keyboardEvent, LORDS_PRAYER_TEXT, model, numberedLiturgicalTextHtml, paginatePrayerByFit, paginateTimedOfficeByFit, parseBundle, parseCollects, prayerAvailableHeight, prayerLineationHtml, remapFocusPageAfterLayout, resolvePrayer, screenClickDecision, screenHtml, scriptureCitationPresentation, stateAfterDateChange, stateForDate, swipeEvent, timedOfficeAvailableHeight, timedOfficeTextHtml, upcomingFeastDays, usesNumberedVerseLayout } from "./bookmark-engine.js?v=0.3.176";
+import { controlModel, createState, dateWithOffset, focusPageCounts, focusSwipeEvent, handle, keyboardEvent, largestWholePrayerFont, LORDS_PRAYER_TEXT, model, numberedLiturgicalTextHtml, paginatePrayerByFit, paginateTimedOfficeByFit, parseBundle, parseCollects, prayerAvailableHeight, prayerLineationHtml, remapFocusPageAfterLayout, resolvePrayer, screenClickDecision, screenHtml, scriptureCitationPresentation, stateAfterDateChange, stateForDate, swipeEvent, timedOfficeAvailableHeight, timedOfficeTextHtml, upcomingFeastDays, usesNumberedVerseLayout } from "./bookmark-engine.js?v=0.3.176";
 import { bindComplinePreference, complinePreviewMarkerAt, complinePreviewRelation, createComplineBoundaryTimer, initializeComplinePreference, refreshComplinePreview, setComplineEnabled, shouldShowComplinePreview } from "./compline-preference.js?v=0.3.176";
 import { createDailyOfficeDayLoader, mergeDailyOfficeContent } from "./daily-office-content.js?v=0.3.176";
 import { composeDailyOffice } from "./daily-office.js?v=0.3.176";
@@ -901,7 +901,7 @@ function paint(view) {
   activePsalmOffice = view.service === "daily" ? psalmOffice : null;
   const layout = matchingLordsPrayerLayout(view)
     || matchingScriptureLayout(view)
-    || matchingPrayerLayout(view)
+    || (view.focus === "PRAYER" && matchingPrayerLayout(view))
     || matchingTimedOfficeLayout(view);
   if (layout?.fontSize) {
     const text = view.focus === "LORDS_PRAYER"
@@ -944,24 +944,11 @@ function appendMeasuredContent(probe, candidate) {
   probe.replaceChildren(...nodes);
 }
 
-function largestWholePrayerFont(
-  probe,
-  prayer,
-  availableHeight,
-  preferredFontSize,
-  renderCandidate = appendMeasuredContent,
-  minimumFontSize = Math.min(16, preferredFontSize),
-  allowGrow = true,
-) {
-  const floor = Math.min(minimumFontSize, preferredFontSize);
-  const grownCeiling = Math.max(Math.floor(preferredFontSize), Math.min(36, Math.floor(availableHeight / 2)));
-  const maximumFontSize = allowGrow ? grownCeiling : Math.floor(preferredFontSize);
-  for (let fontSize = maximumFontSize; fontSize >= floor; fontSize -= 1) {
-    probe.style.fontSize = `${fontSize}px`;
-    renderCandidate(probe, prayer);
-    if (probe.scrollHeight <= availableHeight + 0.5) return fontSize;
-  }
-  return null;
+function measureWholePrayer(probe, availableHeight, preferredFontSize, minimumFontSize) {
+  return largestWholePrayerFont(preferredFontSize, minimumFontSize, size => {
+    probe.style.fontSize = `${size}px`;
+    return probe.scrollHeight <= availableHeight + 0.5;
+  });
 }
 
 function renderTimedOfficeCandidate(probe, candidate, hasNumberedVerses) {
@@ -1180,10 +1167,6 @@ function measuredTimedOfficeLayout(view) {
   }
 }
 
-function renderLordsPrayerCandidate(probe, html) {
-  probe.innerHTML = html;
-}
-
 function measuredLordsPrayerLayout() {
   const focus = screen.querySelector(".prayer-focus");
   const text = screen.querySelector(".lords-prayer-text");
@@ -1205,16 +1188,8 @@ function measuredLordsPrayerLayout() {
   const probe = createMeasurementProbe(text, textStyle, textWidth);
   try {
     const maximumFontSize = parseFloat(textStyle.fontSize);
-    const html = prayerLineationHtml(LORDS_PRAYER_TEXT);
-    const fontSize = largestWholePrayerFont(
-      probe,
-      html,
-      availableHeight,
-      maximumFontSize,
-      renderLordsPrayerCandidate,
-      12,
-      false,
-    );
+    probe.innerHTML = prayerLineationHtml(LORDS_PRAYER_TEXT);
+    const fontSize = measureWholePrayer(probe, availableHeight, maximumFontSize, 12);
     return { fontSize: fontSize ?? 12 };
   } finally {
     probe.remove();
@@ -1249,7 +1224,8 @@ function measuredPrayerLayout(view) {
   const probe = createMeasurementProbe(text, textStyle, textWidth);
   try {
     const maximumFontSize = parseFloat(textStyle.fontSize);
-    const wholePrayerFont = largestWholePrayerFont(probe, view.prayer.text, availableHeight, maximumFontSize);
+    appendMeasuredContent(probe, view.prayer.text);
+    const wholePrayerFont = measureWholePrayer(probe, availableHeight, maximumFontSize, 16);
     if (wholePrayerFont !== null) return { pages: [view.prayer.text], fontSize: wholePrayerFont };
 
     probe.style.fontSize = `${maximumFontSize}px`;

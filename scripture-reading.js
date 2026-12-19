@@ -1,7 +1,7 @@
-import { scriptureStatus } from "./reader-rules.js?v=0.3.173";
-import { editionForMode } from "./scripture-preference.js?v=0.3.173";
-import { resolveCitation, unavailableNote } from "./scripture-resolve.js?v=0.3.173";
-import { psalmChoices } from "./lectionary.js?v=0.3.173";
+import { scriptureStatus } from "./reader-rules.js?v=0.3.174";
+import { editionForMode } from "./scripture-preference.js?v=0.3.174";
+import { resolveCitation, unavailableNote } from "./scripture-resolve.js?v=0.3.174";
+import { psalmChoices } from "./lectionary.js?v=0.3.174";
 
 // Internal prefix so a continuation starting with a numeral or chapter
 // name stays in the text column. The renderer consumes it before display.

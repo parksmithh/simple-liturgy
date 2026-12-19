@@ -145,6 +145,14 @@ export function paginatePrayer(text, maximumCharacters = 120) {
   return pages;
 }
 
+export function largestWholePrayerFont(preferredSize, minimumSize, fits) {
+  if (fits(preferredSize)) return preferredSize;
+  for (let size = Math.ceil(preferredSize) - 1; size >= minimumSize; size -= 1) {
+    if (fits(size)) return size;
+  }
+  return null;
+}
+
 export function paginatePrayerByFit(text, fits) {
   const words = String(text || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean);
   if (words.length === 0) return [];

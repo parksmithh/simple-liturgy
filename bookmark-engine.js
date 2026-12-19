@@ -1,19 +1,19 @@
-import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.174";
+import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.175";
 import {
   DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
   PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
   prayerHeading, scriptureKeyForNormalizedCitation, simpleSections,
-} from "./reader-sections.js?v=0.3.174";
+} from "./reader-sections.js?v=0.3.175";
 export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT };
-import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.174";
-import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.174";
-import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.174";
-import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.174";
+import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.175";
+import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.175";
+import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.175";
+import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.175";
 import {
   adaptLegacyTimedOffice,
   officeDocumentToViewSections,
-} from "./office-document.js?v=0.3.174";
-import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.174";
+} from "./office-document.js?v=0.3.175";
+import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.175";
 
 export function parseBundle(text) {
   const readings = new Map();

@@ -916,7 +916,6 @@ function paint(view) {
     const button = readerControls[index];
     button.disabled = Boolean(loadingService);
     button.dataset.event = control.event;
-    if (button === centerControl) button.querySelector("span").textContent = control.label;
     button.setAttribute("aria-label", control.label);
   });
   return true;

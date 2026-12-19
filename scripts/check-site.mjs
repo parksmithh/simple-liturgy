@@ -458,7 +458,7 @@ await checkAsync("staging copy is rewritten only at deploy time", async () => {
     const stored = new Map();
     const listeners = {};
     const context = {
-      URL,
+      URL, Request,
       self: { registration: { scope }, location: new URL(scope), addEventListener(type, fn) { listeners[type] = fn; } },
       caches: { open: async () => ({ put: (key, response) => stored.set(key, response) }) },
       fetch(input, options) {
@@ -796,11 +796,38 @@ check("Kindle opens the light reader before the app starts", () => {
   assert(/<noscript>[\s\S]*?\.\/kindle\//.test(indexHtml), "script-free Kindle entry");
 });
 
+await checkAsync("a production upgrade fetches fresh entry pages before taking control", async () => {
+  const scope = "https://example.org/site/";
+  const pages = new Set(["", "index.html", "privacy.html", "terms.html"].map(path => new URL(path, scope).href));
+  const listeners = {};
+  let activated = false;
+  runInNewContext(workerSource, {
+    URL, Request,
+    self: {
+      registration: { scope }, location: new URL(scope),
+      addEventListener(type, listener) { listeners[type] = listener; },
+      skipWaiting() { activated = true; },
+    },
+    caches: { open: async () => ({
+      addAll(requests) {
+        assert(!activated, "cache the shell before activation");
+        for (const request of requests) {
+          if (request.cache === "reload") pages.delete(request.url);
+        }
+      },
+    }) },
+  });
+  let installation;
+  listeners.install({ waitUntil(promise) { installation = promise; } });
+  await installation;
+  assert(!pages.size && activated, "reload all HTML entry points and activate the new worker");
+});
+
 await checkAsync("installed app leaves Kindle pages to the browser", async () => {
   const scope = "https://example.org/site/";
   const listeners = {};
   runInNewContext(workerSource, {
-    URL,
+    URL, Request,
     self: {
       registration: { scope }, location: new URL(scope),
       addEventListener(type, listener) { listeners[type] = listener; },
@@ -2324,7 +2351,7 @@ await checkAsync("a Scripture retry replaces a damaged offline copy", async () =
   let saved = new Response("truncated");
   let downloads = 0;
   runInNewContext(workerSource, {
-    URL,
+    URL, Request,
     self: {
       registration: { scope }, location: new URL(scope),
       addEventListener(type, listener) { listeners[type] = listener; },

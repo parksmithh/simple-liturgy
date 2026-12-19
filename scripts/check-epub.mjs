@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { calendar, compose, packageBook, readPack } from "./epub.mjs";
+
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build, writeBooks } from "./build-epub.mjs";
+import { validate } from "./validate-epub.mjs";
 
 const days = calendar();
 const web = readPack("web");
@@ -32,4 +38,55 @@ test("each book has its own text, title and identity", () => {
   assert.notEqual(samples[0].id, samples[1].id);
   assert.match(samples[0].page, /Praise the LORD, my soul/i);
   assert.match(samples[1].page, /Bless the LORD, O my soul/i);
+});
+
+test("missing readings and even a single missing interior verse fail closed", () => {
+  const damaged = readPack("kjv");
+  delete damaged.books.SIR[3][4];
+  assert.throws(() => compose(days.slice(2, 3), damaged), /KJV.*verse count/);
+  delete damaged.books.SIR;
+  assert.throws(() => compose(days.slice(2, 3), damaged), /KJV 2027-01-03.*Ecclus/);
+});
+
+test("validate the archived files independently of the renderer", () => {
+  for (const pack of [web, kjv]) {
+    const book = compose(days.slice(0, 2), pack);
+    const bytes = packageBook(book);
+    validate(bytes, book);
+    for (const [file, pattern, replacement] of [
+      ["nav.xhtml", /2027-01-02.xhtml/, "2027-01-01.xhtml"],
+      ["package.opf", /idref="d2027-01-02"/, 'idref="d2027-01-01"'],
+      ["2027-01-01.xhtml", /<section id="first">[\s\S]*?<\/section>/, ""],
+      ["2027-01-01.xhtml", /<sup>1<\/sup> [^<]+/, "incorrect verse"],
+    ]) {
+      const files = unzipSync(bytes);
+      const path = "book/" + file;
+      files[path] = strToU8(strFromU8(files[path]).replace(pattern, replacement));
+      files.mimetype = [files.mimetype, { level: 0 }];
+      assert.throws(() => validate(zipSync(files), book), new RegExp(pack.label));
+    }
+  }
+});
+
+test("preview range is strict and separate from annual downloads", () => {
+  for (const args of [["--preview", "2027-02-29"], ["--preview", "2027-12-31", "--days", "7"],
+    ["--days", "1"], ["--edition", "web"], ["--preview", "2027-01-01", "--edition", "bad"]]) {
+    assert.throws(() => build(args));
+  }
+  const [sample] = build(["--preview", "2027-01-31", "--edition", "kjv", "--days", "7"]);
+  assert.match(sample.filename, /kjv-sample/);
+  const pages = Object.keys(unzipSync(sample.bytes)).filter(name => name.startsWith("book/2027-"));
+  assert.equal(pages.length, 7);
+  assert.equal(pages.at(-1), "book/2027-02-06.xhtml");
+});
+
+test("a failed second write leaves the old pair in place", () => {
+  const dir = mkdtempSync(join(tmpdir(), "epub-test-"));
+  try {
+    for (const name of ["one", "two"]) writeFileSync(join(dir, name), "original");
+    assert.throws(() => writeBooks(dir, [{ filename: "one", bytes: "new" }, { filename: "two", bytes: null }]));
+    for (const name of ["one", "two"]) assert.equal(readFileSync(join(dir, name), "utf8"), "original");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

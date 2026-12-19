@@ -65,6 +65,13 @@ export function compose(days, pack) {
       return { ...part, verses: decorateScriptureVerses(result.verses).verses };
     }),
   }));
+  // Some translations intentionally skip verse numbers. A successful range
+  // lookup alone cannot distinguish those gaps from a truncated local pack.
+  let count = 0;
+  for (const book of Object.values(pack.books)) {
+    for (const chapter of Object.values(book)) count += Object.values(chapter).filter(v => v.trim()).length;
+  }
+  if (count !== pack.verse_count) throw Error(`${pack.label}: verse count ${count}, expected ${pack.verse_count}`);
   return {
     chapters, filename: slug + ".epub", id: "https://simpleliturgy.com/epub/" + slug,
     title: `Simple Liturgy 2027 — Simple Prayer (${pack.label})${preview ? " · Sample" : ""}`,

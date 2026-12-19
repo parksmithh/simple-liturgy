@@ -1301,14 +1301,11 @@ function readerLeadHtml(view, psalmOffice) {
   else if (previewRelation === "future") relationLabel = ` Today's ${previewTarget} is in the future.`;
   else if (beforeToday) relationLabel = " Shown date is before today.";
   else if (afterToday) relationLabel = " Shown date is after today.";
-  const beforeChevron = previewRelation === "past" || (!previewRelation && afterToday)
-    ? '<span class="today-chevron today-chevron-before" aria-hidden="true">&lt;</span>'
-    : "";
-  const afterChevron = previewRelation === "future" || (!previewRelation && beforeToday)
-    ? '<span class="today-chevron today-chevron-after" aria-hidden="true">&gt;</span>'
-    : "";
-  const weekdayLine = `<span class="weekday-line">${beforeChevron}<span class="weekday">${escapeHtml(weekday)}</span>${afterChevron}</span>`;
-  const primaryHeader = `<span class="header-primary">${weekdayLine}${feastBanner}</span>`;
+  let edge = "";
+  if (afterToday || previewRelation === "past") edge = " weekday-left";
+  if (beforeToday || previewRelation === "future") edge = " weekday-right";
+  const weekdayBadge = `<span class="weekday${edge}">${escapeHtml(weekday)}</span>`;
+  const primaryHeader = `<span class="header-primary">${weekdayBadge}${feastBanner}</span>`;
   const secondaryHeader = `<span class="header-secondary"><span class="date-value">${escapeHtml(mediumDate)}<span class="service-separator" aria-hidden="true">·</span><span class="service-label">${office}</span></span>${meta ? `<span class="meta"><span aria-hidden="true">· </span>${escapeHtml(meta)}</span>` : ""}</span>`;
   const dateLine = `<button class="date-line" data-event="TODAY" type="button" aria-label="Return to today.${relationLabel} ${weekday}, ${mediumDate}, ${office}. ${escapeHtml(description)}">${primaryHeader}${secondaryHeader}</button>`;
   return `<div class="screen-header-copy"><div class="header-summary">${dateLine}</div></div><span class="pixel-art-stack" aria-label="Liturgical calendar artwork"></span>`;

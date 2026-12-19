@@ -77,9 +77,11 @@ function passage(citation, pack) {
   const result = resolveCitation(citation, pack);
   if (!result.ok) return null;
   const { verses, chapterHeadings } = decorateScriptureVerses(result.verses);
+  // In HTML a new <p> closes the preceding one. Keep explicit end tags at
+  // chapter boundaries and the end of the passage.
   const html = verses.map(verse => verse.kind === "heading"
     ? `<h3>${escapeHtml(verse.text)}</h3>`
-    : `<p><b>${verse.verse}</b> ${escapeHtml(verse.text)}</p>`).join("\n");
+    : `<p><b>${verse.verse}</b> ${escapeHtml(verse.text)}</p>`).join("").replaceAll("</p><p>", "<p>");
   return { html, chapterHeadings };
 }
 

@@ -50,7 +50,25 @@ export function calendar(start = "2027-01-01", count = 365) {
   });
 }
 
+// Resolve the same citation against a fixed map of verse numbers. A newly
+// ingested pack can lose a verse and still agree with its own verse_count.
+function verseIndex(pack) {
+  const books = {};
+  for (const [id, chapters] of Object.entries(JSON.parse(read("./epub-chapters.json")))) {
+    books[id] = {};
+    for (const [chapter, spec] of Object.entries(chapters)) {
+      const range = spec[pack.label] ?? spec;
+      const verses = books[id][chapter] = {};
+      for (let n = 1; n <= (range.last ?? range); n++) {
+        if (!range.missing?.includes(n)) verses[n] = true;
+      }
+    }
+  }
+  return { edition: pack.edition, books };
+}
+
 export function compose(days, pack) {
+  const index = verseIndex(pack);
   const mode = pack.label.toLowerCase();
   const preview = days.length !== 365;
   const suffix = preview ? `-sample-${days[0].date}-${days.length}d` : "";
@@ -61,19 +79,18 @@ export function compose(days, pack) {
       if (part.text?.trim()) return part;
       const { reference } = part;
       const result = resolveCitation(reference, pack);
-      if (!result.ok || result.verses.some(v => !v.text.trim())) {
+      const expected = resolveCitation(reference, index);
+      if (!expected.ok) throw Error(`${pack.label} ${day.date}: check verse index for ${reference}`);
+      if (!result.ok || result.verses.length !== expected.verses.length ||
+          expected.verses.some(({ bookId, chapter, verse }, i) => {
+            const actual = result.verses[i];
+            return actual.bookId !== bookId || actual.chapter !== chapter || actual.verse !== verse || !actual.text.trim();
+          })) {
         throw Error(`${pack.label} ${day.date}: missing ${reference || part.label}`);
       }
       return { ...part, verses: decorateScriptureVerses(result.verses).verses };
     }),
   }));
-  // Some translations intentionally skip verse numbers. A successful range
-  // lookup alone cannot distinguish those gaps from a truncated local pack.
-  let count = 0;
-  for (const book of Object.values(pack.books)) {
-    for (const chapter of Object.values(book)) count += Object.values(chapter).filter(v => v.trim()).length;
-  }
-  if (count !== pack.verse_count) throw Error(`${pack.label}: verse count ${count}, expected ${pack.verse_count}`);
   return {
     chapters, filename: slug + ".epub", id: "https://simpleliturgy.com/epub/" + slug,
     title: `Simple Liturgy 2027 — Simple Prayer (${pack.label})${preview ? " · Sample" : ""}`,

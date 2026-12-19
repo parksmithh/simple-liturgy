@@ -4,6 +4,11 @@ import { strFromU8, unzipSync } from "fflate";
 const elements = (node, tag) => Array.from(node.getElementsByTagName(tag));
 const compact = text => text.replace(/\s+/g, " ").trim();
 
+const format = options => new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+const monthName = format({ month: "long" });
+const dayLabel = format({ month: "long", day: "numeric" });
+const dayHeading = format({ dateStyle: "full" });
+
 export function validate(bytes, book) {
   const files = unzipSync(bytes);
   function check(ok, message) {
@@ -22,7 +27,10 @@ export function validate(bytes, book) {
   check(elements(opf, "dc:identifier")[0]?.textContent === book.id &&
     elements(opf, "dc:title")[0]?.textContent === book.title, "incorrect edition metadata");
   const items = new Map();
-  for (const item of elements(opf, "item")) {
+  const manifest = elements(opf, "item");
+  const nav = manifest.filter(item => item.getAttribute("properties")?.split(/\s+/).includes("nav"));
+  check(nav.length === 1 && nav[0].getAttribute("href") === "nav.xhtml", "invalid navigation manifest");
+  for (const item of manifest) {
     const id = item.getAttribute("id");
     const href = item.getAttribute("href");
     check(!items.has(id) && files["book/" + href]?.length, `invalid manifest item ${id}: ${href}`);
@@ -30,17 +38,26 @@ export function validate(bytes, book) {
   }
   check(xml("book/title.xhtml").documentElement.textContent.includes(book.translation), "incorrect title page");
   const spine = elements(opf, "itemref").map(item => items.get(item.getAttribute("idref")));
-  const links = elements(xml("book/nav.xhtml"), "a").map(a => a.getAttribute("href"));
+  const toc = elements(xml("book/nav.xhtml"), "nav").filter(node => node.getAttribute("epub:type") === "toc");
+  check(toc.length === 1, "missing table of contents");
+  const links = elements(toc[0], "a");
   check(spine.length === book.chapters.length + 1 && spine[0] === "title.xhtml", "invalid spine");
   let month, link = 0;
   for (const [index, { date, occasion, parts }] of book.chapters.entries()) {
     const href = date + ".xhtml";
+    const when = new Date(date);
+    function checkLink(formatter) {
+      const a = links[link++];
+      check(a?.getAttribute("href") === href && a.textContent === formatter.format(when), `${date}: wrong contents link`);
+    }
     if (month !== date.slice(0, 7)) {
       month = date.slice(0, 7);
-      check(links[link++] === href, `${date}: wrong month target`);
+      checkLink(monthName);
     }
-    check(spine[index + 1] === href && links[link++] === href, `${date}: wrong chapter target`);
+    checkLink(dayLabel);
+    check(spine[index + 1] === href, `${date}: wrong chapter target`);
     const doc = xml("book/" + href);
+    check(elements(doc, "h1")[0]?.textContent === dayHeading.format(when), `${date}: wrong date heading`);
     const outline = elements(doc, "li");
     const sections = elements(doc, "section");
     check(elements(doc, "header")[0]?.textContent.includes(occasion) &&

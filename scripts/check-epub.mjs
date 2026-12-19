@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { calendar, compose, packageBook, readPack } from "./epub.mjs";
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, writeBooks } from "./build-epub.mjs";
@@ -43,7 +43,8 @@ test("each book has its own text, title and identity", () => {
 test("missing readings and even a single missing interior verse fail closed", () => {
   const damaged = readPack("kjv");
   delete damaged.books.SIR[3][4];
-  assert.throws(() => compose(days.slice(2, 3), damaged), /KJV.*verse count/);
+  damaged.verse_count--;
+  assert.throws(() => compose(days.slice(2, 3), damaged), /KJV 2027-01-03.*Ecclus/);
   delete damaged.books.SIR;
   assert.throws(() => compose(days.slice(2, 3), damaged), /KJV 2027-01-03.*Ecclus/);
 });
@@ -54,6 +55,11 @@ test("validate the archived files independently of the renderer", () => {
     const bytes = packageBook(book);
     validate(bytes, book);
     for (const [file, pattern, replacement] of [
+      ["package.opf", /properties="nav"/, ""],
+      ["nav.xhtml", /epub:type="toc"/, ""],
+      ["nav.xhtml", />January</, ">March<"],
+      ["nav.xhtml", />January 2</, ">December 31<"],
+      ["2027-01-01.xhtml", /<h1>Friday/, "<h1>Saturday"],
       ["nav.xhtml", /2027-01-02.xhtml/, "2027-01-01.xhtml"],
       ["package.opf", /idref="d2027-01-02"/, 'idref="d2027-01-01"'],
       ["2027-01-01.xhtml", /<section id="first">[\s\S]*?<\/section>/, ""],
@@ -86,6 +92,20 @@ test("a failed second write leaves the old pair in place", () => {
     for (const name of ["one", "two"]) writeFileSync(join(dir, name), "original");
     assert.throws(() => writeBooks(dir, [{ filename: "one", bytes: "new" }, { filename: "two", bytes: null }]));
     for (const name of ["one", "two"]) assert.equal(readFileSync(join(dir, name), "utf8"), "original");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed install restores the first book and removes the staging directory", () => {
+  const dir = mkdtempSync(join(tmpdir(), "epub-test-"));
+  try {
+    writeFileSync(join(dir, "one"), "original");
+    mkdirSync(join(dir, "two"));
+    const pair = ["one", "two"].map(filename => ({ filename, bytes: "new" }));
+    assert.throws(() => writeBooks(dir, pair), /Expected a file at .*two/);
+    assert.equal(readFileSync(join(dir, "one"), "utf8"), "original");
+    assert.deepEqual(readdirSync(dir).sort(), ["one", "two"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

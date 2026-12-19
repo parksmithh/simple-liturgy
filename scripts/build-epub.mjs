@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -34,16 +34,17 @@ export function writeBooks(dir, books) {
     for (const { filename } of books) {
       const path = join(dir, filename);
       const backup = join(stage, filename + ".old");
-      if (existsSync(path)) {
-        if (!lstatSync(path).isFile()) throw Error(`Expected a file at ${path}`);
+      const previous = lstatSync(path, { throwIfNoEntry: false });
+      if (previous) {
+        if (!previous.isFile()) throw Error(`Expected a file at ${path}`);
         renameSync(path, backup);
       }
-      installed.push({ path, backup });
+      installed.push({ path, backup: previous && backup });
       renameSync(join(stage, filename), path);
     }
   } catch (error) {
     for (const { path, backup } of installed.reverse()) {
-      if (existsSync(backup)) renameSync(backup, path);
+      if (backup) renameSync(backup, path);
       else rmSync(path, { force: true });
     }
     throw error;

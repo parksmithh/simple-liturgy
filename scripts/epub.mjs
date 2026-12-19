@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 import {
-  createState, escapeHtml as esc, model, parseBundle, parseCollects, readerBanner, upcomingFeastDays,
+  createState, dateWithOffset, escapeHtml as esc, model, parseBundle, parseCollects, readerBanner, upcomingFeastDays,
 } from "../bookmark-engine.js";
 import { prayerHeading } from "../reader-sections.js";
 import { decorateScriptureVerses } from "../scripture-reading.js";
 import { resolveCitation } from "../scripture-resolve.js";
+import { editionForMode } from "../scripture-preference.js";
 import { printSections } from "./print-sections.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -14,27 +15,28 @@ const fullDate = dateFormat({ dateStyle: "full" });
 const month = dateFormat({ month: "long" });
 const shortDate = dateFormat({ month: "long", day: "numeric" });
 export const editions = {
-  web: { name: "World English Bible", pack: "engwebp" },
-  kjv: { name: "King James Version", pack: "eng-kjv" },
+  web: "World English Bible",
+  kjv: "King James Version",
 };
 
 export function readPack(mode) {
-  const { pack } = editions[mode];
+  const pack = editionForMode(mode);
   const data = JSON.parse(read(`../data/scripture/${pack}.json`));
   if (data.edition !== pack || data.label !== mode.toUpperCase()) throw Error(`${mode}: wrong Scripture pack`);
   return data;
 }
 
 export function calendar(start = "2027-01-01", count = 365) {
+  const cursor = new Date(start);
+  if (isNaN(cursor) || cursor.toISOString().slice(0, 10) !== start) throw Error(`Invalid date: ${start}`);
+  if (!start.startsWith("2027-") || !dateWithOffset(start, count - 1).startsWith("2027-")) {
+    throw Error("All dates must be in 2027");
+  }
   const bundle = parseBundle(read("../firmware/circuitpython/readings.active.jsonl"));
   const collects = parseCollects(read("../data/collects/collects.json"));
   const feasts = new Map(upcomingFeastDays(bundle, start).map(day => [day.date, day.title]));
-  const cursor = new Date(start);
-  if (isNaN(cursor) || cursor.toISOString().slice(0, 10) !== start) throw Error(`Invalid date: ${start}`);
-  return Array.from({ length: count }, () => {
-    const date = cursor.toISOString().slice(0, 10);
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-    if (!date.startsWith("2027-")) throw Error(`Date outside 2027: ${date}`);
+  return Array.from({ length: count }, (_, index) => {
+    const date = dateWithOffset(start, index);
     const view = model(bundle, createState(), date, collects);
     if (view.date !== date || view.error || !view.prayer?.text?.trim()) throw Error(`${date}: incomplete Simple Prayer`);
     const parts = printSections(view).map(part => ({
@@ -75,7 +77,7 @@ export function compose(days, pack) {
   return {
     chapters, filename: slug + ".epub", id: "https://simpleliturgy.com/epub/" + slug,
     title: `Simple Liturgy 2027 — Simple Prayer (${pack.label})${preview ? " · Sample" : ""}`,
-    translation: editions[mode].name, source: pack.source,
+    translation: editions[mode], source: pack.source,
   };
 }
 
@@ -103,12 +105,7 @@ function chapter({ date, occasion, parts }) {
 }
 
 function contents(chapters) {
-  const months = new Map();
-  for (const { date } of chapters) {
-    const name = month.format(new Date(date));
-    if (!months.has(name)) months.set(name, []);
-    months.get(name).push(date);
-  }
+  const months = Map.groupBy(chapters.map(day => day.date), date => month.format(new Date(date)));
   const links = Array.from(months, ([name, dates]) =>
     `<li><a href="${dates[0]}.xhtml">${name}</a><ol>` + dates.map(date =>
       `<li><a href="${date}.xhtml">${shortDate.format(new Date(date))}</a></li>`).join("\n") + "</ol></li>");

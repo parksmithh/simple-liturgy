@@ -12,6 +12,6 @@ header { page-break-after: always; }
 header ol { list-style: none; padding: .5em 0; margin: 0; border-top: thin solid; border-bottom: thin solid; }
 header li { margin: .3em 0; page-break-inside: avoid; }
 header span { font-style: italic; }
-#opening h2 { margin-top: 0; }
+#opening h2 { margin-top: .85em; }
 .citation { font-style: italic; margin: 0 0 .75em; }
 sup { font-size: .7em; font-weight: bold; line-height: 0; }

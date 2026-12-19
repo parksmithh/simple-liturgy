@@ -1105,10 +1105,15 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     assert(.2126 * r + .7152 * g + .0722 * b >= 128, "dark mode accent stays light after grayscale conversion");
     assert(/@media \(color\),\s*\(min-monochrome:\s*4\)/.test(style) && !style.includes("@import"),
       "the Kindle palette keeps a solid ink fallback without another stylesheet");
-    const sampleBytes = Buffer.byteLength(entry + day + todayScript + style) + icon.length;
-    console.log(`Kindle sample size: ${sampleBytes} bytes`);
-    assert(sampleBytes < 48 * 1024,
-      "the sample Simple bookmark stays below 48 KiB including its script, style and icon");
+    const sample = entry + day + todayScript + style;
+    const stagingId = stagingBuildId("a".repeat(40));
+    const stagedSample = sample.replaceAll(appVersionLabel(), `Version ${stagingId} · Staging`)
+      .replaceAll(APP_VERSION, stagingId);
+    for (const [channel, content] of [["production", sample], ["staging", stagedSample]]) {
+      const bytes = Buffer.byteLength(content) + icon.length;
+      console.log(`Kindle ${channel} sample size: ${bytes} bytes`);
+      assert(bytes < 48 * 1024, `the ${channel} Simple bookmark stays below 48 KiB including its script, style and icon`);
+    }
     assert(day.includes('class="weekday">Wed</span>') && day.includes('class="feast">Advent</span>')
       && day.includes('id="office"></span><span class="occasion"> · W3 Y1</span>'), "Kindle shows season and compact week/year");
     assert((await read("2026-12-16.noonday.html")).includes('id="office"> · Noonday</span><span class="occasion"> · W3 Y1</span>'),

@@ -42,8 +42,9 @@ test("each book has its own text, title and identity", () => {
 
 test("missing readings and even a single missing interior verse fail closed", () => {
   const damaged = readPack("kjv");
-  delete damaged.books.SIR[3][4];
   damaged.verse_count--;
+  assert.throws(() => compose(days.slice(2, 3), damaged), /KJV.*verse count/);
+  delete damaged.books.SIR[3][4];
   assert.throws(() => compose(days.slice(2, 3), damaged), /KJV 2027-01-03.*Ecclus/);
   delete damaged.books.SIR;
   assert.throws(() => compose(days.slice(2, 3), damaged), /KJV 2027-01-03.*Ecclus/);

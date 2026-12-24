@@ -1,5 +1,5 @@
-import { preference, preferences, timedOffices } from "./reader-rules.js?v=0.3.179";
-import { scheduledServiceAt } from "./office-schedule.js?v=0.3.179";
+import { preference, preferences, timedOffices } from "./reader-rules.js?v=0.3.180";
+import { scheduledServiceAt } from "./office-schedule.js?v=0.3.180";
 
 const KEY = "simple-liturgy.first-open";
 const STEPS = 6;

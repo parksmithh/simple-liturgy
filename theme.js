@@ -1,4 +1,4 @@
-import { preferences, preference } from "./reader-rules.js?v=0.3.178";
+import { preferences, preference } from "./reader-rules.js?v=0.3.179";
 
 const { key: STORAGE_KEY, choices } = preferences["theme"];
 const MODES = new Set(choices);

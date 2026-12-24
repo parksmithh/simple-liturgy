@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.3.179";
+export const APP_VERSION = "0.3.180";
 export const APP_CHANNEL = "production";
 
 export const BUILD_ID = APP_VERSION;

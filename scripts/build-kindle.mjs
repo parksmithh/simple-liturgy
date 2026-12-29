@@ -106,11 +106,11 @@ function passage(citation, pack) {
   const result = resolveCitation(citation, pack);
   if (!result.ok) return null;
   const { verses, chapterHeadings } = decorateScriptureVerses(result.verses);
-  // In HTML a new <p> closes the preceding one. Keep explicit end tags at
-  // chapter boundaries and the end of the passage.
+  // In HTML a new <p> or <h3> closes the preceding paragraph. Keep the last
+  // verse unclosed so the day's Kindle page stays inside the bookmark budget.
   const html = verses.map(verse => verse.kind === "heading"
     ? `<h3>${escapeHtml(verse.text)}</h3>`
-    : `<p><b>${verse.verse}</b> ${escapeHtml(verse.text)}</p>`).join("").replaceAll("</p><p>", "<p>");
+    : `<p><b>${verse.verse}</b> ${escapeHtml(verse.text)}`).join("");
   return { html, chapterHeadings };
 }
 
@@ -222,7 +222,7 @@ function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document) {
   const { date, prayer, psalms } = view;
   const { banner, office, meta, description } = readerHeader(view, service);
   const title = dateFormat.format(new Date(date));
-  const prayerText = value => `<div class="text prayer"><p>${escapeHtml(value).replaceAll("\n", "<br>")}</p></div>`;
+  const prayerText = value => `<div class="text prayer"><p>${escapeHtml(value).replaceAll("\n", "<br>")}</div>`;
   const isPsalm = key => key === "morning" || key === "evening";
   function scripture(key, name, text, citation = text) {
     const verses = readPassage(citation);
@@ -261,7 +261,7 @@ function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document) {
     const label = isPsalm(key) ? '<span class="pair">Psalms</span>' + office(name) : escapeHtml(title);
     const citation = isPsalm(key) ? `<span class="pair">${psalmPair}</span>` + office(text) : escapeHtml(text);
     return `<div class="passage" id="${key}">
-<h2><span>${label}</span></h2>
+<h2>${label}</h2>
 ${text && !timed ? `<h3 class="reference">${citation}</h3>` : ""}
 ${content}
 <a class="back" href="#readings">Back to readings</a>
@@ -272,7 +272,7 @@ ${content}
   const feastLink = `<a href="${view.feastFile}">Upcoming feast days</a>`;
   return page(title, `<div id="today" role="status"></div>
 <div id="overview" data-prev="${view.prev}" data-next="${view.next}"${service && !timed ? ' class="traditional"' : ""}>
-<a id="menu" class="menu" href="./?calendar" aria-label="Calendar" title="Calendar">Calendar</a>
+<a id="menu" class="menu" href="./?calendar" aria-label="Calendar">Calendar</a>
 <h1 id="top"><a href="./" aria-label="Return to today. ${title}. ${escapeHtml(description)}" aria-describedby="office"><span class="weekday">${weekday.format(day)}</span>${banner ? `<span class="feast">${escapeHtml(banner)}</span>` : ""}
 <span class="date-line"><time datetime="${date}">${shortDate.format(day)}</time><span id="office">${office ? " · " + office : ""}</span><span class="occasion"> · ${escapeHtml(meta)}</span></span></a></h1>
 ${icon ? `<img class="icon" src="${icon}" alt="">` : ""}

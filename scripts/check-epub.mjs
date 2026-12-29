@@ -18,7 +18,7 @@ test("Simple Prayer follows the calendar, including alternatives and omitted les
   assert.equal(days.at(-1).date, "2027-12-31");
   assert.deepEqual(days[0].parts.map(p => p.reference || p.id), [
     "opening", "Psalm 103", "Psalm 148", "Genesis 17:1-12a, 15-16",
-    "Colossians 2:6-12", "John 16:23b-30", "closing", "gloria",
+    "Colossians 2:6-12", "John 16:23b-30", "moment", "closing", "gloria",
   ]);
   assert.equal(days[27].parts[2].reference, "Psalm 59; Psalm 60");
   assert.equal(days.find(d => d.date === "2027-03-28").parts.some(p => p.id === "second"), false);

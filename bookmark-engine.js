@@ -1,19 +1,20 @@
-import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.180";
+import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.181";
 import {
   DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
+  MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TEXT,
   PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
   prayerHeading, scriptureKeyForNormalizedCitation, simpleSections,
-} from "./reader-sections.js?v=0.3.180";
-export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT };
-import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.180";
-import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.180";
-import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.180";
-import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.180";
+} from "./reader-sections.js?v=0.3.181";
+export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT, MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TEXT };
+import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.181";
+import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.181";
+import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.181";
+import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.181";
 import {
   adaptLegacyTimedOffice,
   officeDocumentToViewSections,
-} from "./office-document.js?v=0.3.180";
-import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.180";
+} from "./office-document.js?v=0.3.181";
+import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.181";
 
 export function parseBundle(text) {
   const readings = new Map();
@@ -1335,6 +1336,9 @@ export function screenHtml(view, { feastLinksEnabled = true, psalmDisplayMode = 
   const gloriaFocus = view.focus === "GLORIA"
     ? `<div class="reading focus prayer-focus" data-reading="GLORIA"><span class="label">Gloria</span><span class="prayer-text gloria-text">${escapeHtml(GLORIA_TEXT)}</span></div>`
     : null;
+  const momentOfPrayerFocus = view.focus === "MOMENT_OF_PRAYER"
+    ? `<div class="reading focus prayer-focus" data-reading="MOMENT_OF_PRAYER"><span class="label">${escapeHtml(MOMENT_OF_PRAYER_HEADING)}</span><span class="prayer-text moment-of-prayer-text">${prayerLineationHtml(MOMENT_OF_PRAYER_TEXT)}</span></div>`
+    : null;
   const lordsPrayerFocus = view.focus === "LORDS_PRAYER"
     ? `<div class="reading focus prayer-focus" data-reading="LORDS_PRAYER"><span class="label">${escapeHtml(LORDS_PRAYER_HEADING)}</span><span class="prayer-text lords-prayer-text">${prayerLineationHtml(LORDS_PRAYER_TEXT)}</span></div>`
     : null;
@@ -1342,11 +1346,11 @@ export function screenHtml(view, { feastLinksEnabled = true, psalmDisplayMode = 
     if (view.values[key]) {
       return `<button class="reading" data-reading="${key}" data-event="FOCUS" type="button">${readingContentHtml(view, key, "cite", psalmPresentation)}</button>`;
     }
-    const marker = { opening: "opening-prayer", closing: "lords-prayer", gloria: "gloria" }[id];
+    const marker = { opening: "opening-prayer", moment: "moment-of-prayer", closing: "lords-prayer", gloria: "gloria" }[id];
     return `<button class="reading overview-marker ${marker}-marker" data-event="FOCUS" type="button"><span class="label">${escapeHtml(label)}</span></button>`;
   }
   const body = view.focus
-    ? prayerFocus || lordsPrayerFocus || gloriaFocus || `<div class="reading focus" data-reading="${view.focus}">${readingContentHtml(view, view.focus, "focus-cite", psalmPresentation)}</div>`
+    ? prayerFocus || momentOfPrayerFocus || lordsPrayerFocus || gloriaFocus || `<div class="reading focus" data-reading="${view.focus}">${readingContentHtml(view, view.focus, "focus-cite", psalmPresentation)}</div>`
     : `<div class="grid">${simpleSections(view).map(overviewItem).join("")}</div>`;
   return `${screenLead}${body}`;
 }

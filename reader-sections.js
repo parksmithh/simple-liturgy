@@ -1,4 +1,9 @@
-export const DAILY_FOCUS_ORDER = ["PRAYER", "PS", "OT", "NT", "GS", "LORDS_PRAYER", "GLORIA"];
+export const DAILY_FOCUS_ORDER = ["PRAYER", "PS", "OT", "NT", "GS", "MOMENT_OF_PRAYER", "LORDS_PRAYER", "GLORIA"];
+export const MOMENT_OF_PRAYER_HEADING = "A Moment of Prayer";
+export const MOMENT_OF_PRAYER_TEXT = [
+  "Keep silence.",
+  "Offer your own prayers, intercessions, and thanksgivings.",
+].join("\n");
 export const LORDS_PRAYER_HEADING = "The Lord’s Prayer";
 export const LORDS_PRAYER_TEXT = [
   "Our Father in heaven,",
@@ -55,6 +60,7 @@ export function simpleSections(view) {
   return view.focusOrder.map(key => {
     switch (key) {
       case "PRAYER": return { key, id: "opening", label: "Opening Prayer", text: view.prayer?.text };
+      case "MOMENT_OF_PRAYER": return { key, id: "moment", label: MOMENT_OF_PRAYER_HEADING, text: MOMENT_OF_PRAYER_TEXT };
       case "LORDS_PRAYER": return { key, id: "closing", label: LORDS_PRAYER_HEADING, text: LORDS_PRAYER_TEXT };
       case "GLORIA": return { key, id: "gloria", label: "Gloria", text: GLORIA_TEXT };
       case "PS": return { key, label: READING_LABELS.PS, psalms: view.psalms };

@@ -317,7 +317,7 @@ html:not(.settings-open), html:not(.settings-open) body {
   display: grid;
   flex: none;
   grid-template-columns: 1fr;
-  grid-template-rows: repeat(7, auto);
+  grid-template-rows: repeat(8, auto);
   gap: var(--section-gap) 24px;
   padding-bottom: 12px;
 }
@@ -494,6 +494,7 @@ html:not(.settings-open), html:not(.settings-open) body {
 .noonday-response { margin-top: 12px; font-size: var(--type-reader-noonday); font-weight: var(--font-weight-reader-content); line-height: 1.16; }
 .feast-about-link { position: relative; z-index: 4; align-self: flex-start; margin-top: 12px; color: var(--reader-accent); font-size: var(--type-reader-hint); font-weight: var(--font-weight-semibold); line-height: 1.2; text-underline-offset: .18em; }
 .gloria-text { max-width: 32em; }
+.moment-of-prayer-text { max-width: 32em; }
 .prayer-measure { position: absolute; visibility: hidden; height: auto; max-height: none; overflow: visible; pointer-events: none; }
 .continuation-ellipsis { display: inline-block !important; padding-right: .14em; font-kerning: none; letter-spacing: -.14em; white-space: nowrap; }
 .warning { display: inline-block; margin-top: 6px; padding: 2px 4px; background: var(--red); color: var(--paper); font-size: var(--type-reader-warning); }

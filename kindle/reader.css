@@ -115,7 +115,7 @@ h3 { font-size: 2.4em; line-height: 1.12; margin-top: .32em; }
 .monospace .text, .monospace h3, .monospace .links strong, .monospace .traditional .links a { font-family: monospace; }
 
 /* Hide the continuous document only after the page controls are ready. */
-#turns, #settings-page, .paged .back, .paged .end, .paged .passage,
+.opening ~ *, #turns, #settings-page, .paged .back, .paged .end, .paged .passage,
 .reading #overview, .paged .version, .reading .edition, .settings #overview { display: none; }
 .reading { padding: 22px 4% 0; }
 .paged #overview { overflow: auto; }
@@ -159,6 +159,7 @@ h3 { font-size: 2.4em; line-height: 1.12; margin-top: .32em; }
 .play { left: 0; right: 0; width: 0; height: 0; border: 10px solid transparent; border-right: 0; border-left: 17px solid currentColor; }
 .version { word-wrap: break-word; }
 .settings .version { font-size: 12px; display: block; text-align: center; margin: .8em auto; }
+#today:not(:empty) { padding-bottom: 1em; }
 .masthead { padding: .6em 0 1em; }
 .masthead a { float: right; }
 .calendar a, .back, .end a { display: inline-block; min-width: 1.5em; padding: .7em .38em; text-align: center; }

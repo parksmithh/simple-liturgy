@@ -1050,9 +1050,11 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     const reader = { getAttribute: key => entry.match(new RegExp(key + '="([^"]+)"'))[1] };
     const status = {};
     let response = { status: 200, responseText: day };
-    let midnight;
+    let midnight, fallback, showLoading;
     const window = { scrollTo() {}, setTimeout(fn, delay) {
       if (delay === 60000) midnight = fn;
+      if (delay === 15000) fallback = fn;
+      if (delay === 250) showLoading = fn;
     }, clearTimeout() {}, XMLHttpRequest: class {
       open(method, file) { requests.push([method, file]); }
       send() {
@@ -1068,9 +1070,18 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       document: { documentElement: reader, getElementById: id => id === "reader" ? reader : id === "today" ? status : null },
       location: { search: "?calendar=&staging-shell=123", replace: target => { destination = target; } },
     };
+    const startup = entry.match(/<script>([\s\S]*?)<\/script>/);
+    assert(startup, "give feedback while the reader script downloads");
+    runInNewContext(startup[1], browser);
+    assert(!status.innerHTML, "a calendar link opens without a loading message");
     runInNewContext(todayScript, browser);
     assert(requests.length === 0 && !destination, "calendar stays open across a staging worker update");
     browser.location.search = "";
+    runInNewContext(startup[1], browser);
+    assert(status.innerHTML.includes("Loading") && status.className === "opening", "give feedback before setup or a prayer loads");
+    fallback();
+    assert(!status.className && !status.innerHTML, "restore the calendar if the reader script stalls");
+    runInNewContext(startup[1], browser);
     runInNewContext(todayScript, { ...browser, document: { ...browser.document,
       documentElement: { getAttribute: () => "previous" } } });
     assert(!requests.length && status.innerHTML.includes("Refresh reader"), "a mismatched script does not enhance the page");
@@ -1082,6 +1093,9 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     runInNewContext(todayScript, browser);
     assert(requests.length === 1 && requests[0].join(" ") === `GET 2026-12-16.html?v=${APP_VERSION}`, "only today is fetched");
     assert(reader.innerHTML.includes("Stir up your power"), "today displays without following a link");
+    status.innerHTML = "";
+    showLoading();
+    assert(!status.innerHTML, "a completed request cannot add a late loading message");
     window.onfocus();
     assert(!destination, "same-day focus keeps the current reading");
     window.localStorage = { getItem: key => ({ "simple-liturgy.prayer-format": "full", "simple-liturgy.kindle-zone": "0" })[key] };
@@ -1136,6 +1150,19 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       assert(reader.innerHTML === entry && status.innerHTML.includes('href="2026-12-17.html"'),
         "a failed or stale download preserves the calendar and direct link");
     }
+    const delayed = { ...browser, XMLHttpRequest: class {
+      open() {}
+      send() {}
+      abort() {}
+    } };
+    runInNewContext(startup[1], delayed);
+    runInNewContext(todayScript, delayed);
+    showLoading();
+    assert(status.innerHTML === "Loading Simple Prayer…", "identify the prayer on a slow connection");
+    fallback();
+    assert(!status.className && status.innerHTML.includes("Unable to load") && status.innerHTML.includes('href="2026-12-17.html"'),
+      "a timed-out prayer restores the calendar and direct link");
+
     delete window.localStorage;
     destination = midnight = null;
     browser.location.search = "?zone=6";
@@ -1224,8 +1251,12 @@ await checkAsync("Kindle clock setup remembers Device time and handles blocked s
   const window = { setTimeout(fn) { tick = fn; }, clearTimeout() {}, localStorage: {
     getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value),
   } };
-  const document = { getElementById: id => id === "welcome", getElementsByTagName: () => [device, central] };
-  const location = { replace: path => { destination = path; } };
+  const notice = { innerHTML: "Choose a time" };
+  const document = { getElementById: id => id === "notice" ? notice : id === "welcome", getElementsByTagName: () => [device, central] };
+  const location = { replace: path => {
+    assert(notice.innerHTML.includes("Opening"), "acknowledge a clock choice before navigating");
+    destination = path;
+  } };
   let instant = "2026-12-24T23:59:00Z";
   const original = process.env.TZ;
   try {

@@ -911,7 +911,11 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     assert(entry.includes('href="2028.html"'), "year link");
     assert((await read("2028.html")).includes('href="2028-02-29.html"'), "leap day link");
     const day = await read("2026-12-16.html");
-    assert(day.includes('href="time-zone.html"') && (await read("time-zone.html")).includes("Central"),
+    const welcome = await read("welcome.html");
+    const settings = await read("time-zone.html");
+    assert(welcome.includes('id="welcome"') && welcome.includes('value="0"') && welcome.includes('value="6"'),
+      "the first visit offers device and local time choices");
+    assert(day.includes('href="time-zone.html"') && !settings.includes('id="welcome"') && settings.includes("Central"),
       "the Kindle settings link to a local clock correction");
     const collects = parseCollects(await readText("data/collects/collects.json"));
     const morning = "2026-12-17";
@@ -1070,12 +1074,17 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     runInNewContext(todayScript, { ...browser, document: { ...browser.document,
       documentElement: { getAttribute: () => "previous" } } });
     assert(!requests.length && status.innerHTML.includes("Refresh reader"), "a mismatched script does not enhance the page");
+    window.localStorage = { getItem: () => null };
+    runInNewContext(todayScript, browser);
+    assert(destination === "welcome.html" && !requests.length, "choose the time before fetching a prayer");
+    destination = null;
+    window.localStorage = { getItem: key => key === "simple-liturgy.kindle-zone" ? "0" : null };
     runInNewContext(todayScript, browser);
     assert(requests.length === 1 && requests[0].join(" ") === `GET 2026-12-16.html?v=${APP_VERSION}`, "only today is fetched");
     assert(reader.innerHTML.includes("Stir up your power"), "today displays without following a link");
     window.onfocus();
     assert(!destination, "same-day focus keeps the current reading");
-    window.localStorage = { getItem: key => key === "simple-liturgy.prayer-format" ? "full" : null };
+    window.localStorage = { getItem: key => ({ "simple-liturgy.prayer-format": "full", "simple-liturgy.kindle-zone": "0" })[key] };
     for (const [hour, service] of [[13, "morning"], [14, "evening"]]) {
       clock.setHours(hour);
       const file = `2026-12-16.${service}.html`;
@@ -1089,7 +1098,7 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       for (const [hour, expected] of [[3, "compline"], [4, "morning"], [9, "morning"], [10, "noonday"],
         [13, "noonday"], [14, "evening"], [20, "evening"], [21, "compline"]]) {
         window.localStorage = { getItem: key => ({
-          "simple-liturgy.prayer-format": format, "simple-liturgy.compline-enabled": "true",
+          "simple-liturgy.kindle-zone": "0", "simple-liturgy.prayer-format": format, "simple-liturgy.compline-enabled": "true",
           "simple-liturgy.noonday-enabled": "true",
         })[key] };
         clock.setHours(hour);
@@ -1108,7 +1117,7 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     response = { status: 200, responseText: await read("2026-12-16.morning.html") };
     runInNewContext(todayScript, browser);
     assert(reader.innerHTML === entry && status.innerHTML.includes("2026-12-16.evening.html"), "a wrong office leaves the dated fallback available");
-    delete window.localStorage;
+    window.localStorage = { getItem: key => key === "simple-liturgy.kindle-zone" ? "0" : null };
     clock.setHours(23);
     clock.setMinutes(60);
     midnight();
@@ -1186,10 +1195,35 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
   }
 });
 
+await checkAsync("Kindle clock setup remembers Device time and handles blocked storage", async () => {
+  const { kindleScript } = await import("./build-kindle.mjs");
+  const script = await kindleScript("time-zone");
+  const saved = new Map();
+  let destination;
+  const button = { value: "0", setAttribute() {}, getElementsByTagName: () => [{}] };
+  const window = { setTimeout() {}, clearTimeout() {}, localStorage: {
+    getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value),
+  } };
+  const document = { getElementById: id => id === "welcome", getElementsByTagName: () => [button] };
+  const location = { replace: path => { destination = path; } };
+  runInNewContext(script, { window, document, location });
+  assert(!destination, "first visit waits for a choice");
+  button.onclick();
+  assert(saved.get("simple-liturgy.kindle-zone") === "0" && destination === "./", "device time is an explicit choice");
+  destination = null;
+  window.onpageshow();
+  assert(destination === "./", "a bookmark to completed setup goes to the reader");
+  saved.clear();
+  window.localStorage.setItem = () => { throw Error("blocked"); };
+  button.value = "6";
+  button.onclick();
+  assert(destination === "./?zone=6", "a write failure still opens today with the chosen time");
+});
+
 await checkAsync("Kindle uses the saved time zone for the date, office and midnight timer", async () => {
   const { kindleScript } = await import("./build-kindle.mjs");
   const script = await kindleScript();
-  function open(instant, zone, timed = false) {
+  function open(instant, zone, timed = false, search = "") {
     let file, midnight;
     const reader = { getAttribute: name => ({ "data-build": APP_VERSION, "data-first": "2025", "data-last": "2037" })[name] };
     const values = { "simple-liturgy.kindle-zone": zone, "simple-liturgy.prayer-format": "full",
@@ -1198,7 +1232,7 @@ await checkAsync("Kindle uses the saved time zone for the date, office and midni
       Date: class extends Date { constructor(...args) { super(...(args.length ? args : [instant])); } },
       window: { localStorage: { getItem: key => values[key] }, setTimeout(fn, ms) { midnight = ms; } },
       document: { documentElement: reader, getElementById: id => id === "reader" ? reader : null },
-      location: { search: "", replace: path => { file = path; } },
+      location: { search, replace: path => { file = path; } },
     });
     return { file, midnight };
   }
@@ -1219,9 +1253,13 @@ await checkAsync("Kindle uses the saved time zone for the date, office and midni
     }
     assert(open("2026-12-24T18:00Z", "6", true).file === "2026-12-24.noonday.html", "Central noon");
     assert(open("2026-12-25T03:00Z", "6", true).file === "2026-12-24.compline.html", "Central night");
-    assert(open("2026-12-25T01:00Z", "invalid").file === "2026-12-25.morning.html", "invalid zone uses device");
+    for (const zone of [null, "invalid"]) {
+      assert(open("2026-12-25T01:00Z", zone).file === "welcome.html", "a valid clock choice is required once");
+    }
+    assert(open("2026-12-25T01:00Z", null, false, "?zone=6").file === "2026-12-24.evening.html?zone=6",
+      "when storage is blocked the reader can still open with the selected time");
     process.env.TZ = "America/Chicago";
-    for (const zone of [null, "6"]) {
+    for (const zone of ["0", "6"]) {
       assert(open("2026-12-24T20:00Z", zone).file === "2026-12-24.evening.html", "no double offset");
     }
   } finally {

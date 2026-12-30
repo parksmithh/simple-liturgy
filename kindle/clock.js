@@ -6,9 +6,10 @@ export var zoneKey = "simple-liturgy.kindle-zone";
 export function savedZone() {
   try {
     var value = window.localStorage.getItem(zoneKey);
-    if (/^[5-9]$/.test(value)) return Number(value);
+    // Zero means the reader explicitly chose Device time.
+    if (/^[05-9]$/.test(value)) return Number(value);
   } catch (ignored) {}
-  return 0;
+  return null;
 }
 
 var hour = 3600000;

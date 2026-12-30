@@ -114,16 +114,21 @@ function passage(citation, pack) {
   return { html, chapterHeadings };
 }
 
-async function timeZonePage() {
+function timeZonePage(script, welcome = false) {
   const zones = [[0, "Device time"], [5, "Eastern"], [6, "Central"], [7, "Mountain"], [8, "Pacific"], [9, "Alaska"]];
-  return page("Time zone", `<link rel="stylesheet" href="settings.min.css?v=${BUILD_ID}">
+  const heading = welcome ? "Which time is yours?" : "Time zone";
+  return page(heading, `<link rel="stylesheet" href="settings.min.css?v=${BUILD_ID}">
 ${pageAppearance}
-${masthead("./", "Back")}
-<h1>Time zone</h1>
-<p id="notice" role="status">Choose the row that matches your local date and time. US zones adjust for daylight saving.</p>
+${welcome ? '<div class="masthead" id="welcome"><strong>Simple Liturgy</strong></div>' : masthead("./", "Back")}
+<h1>${heading}</h1>
+<p id="notice">${welcome
+    ? "Tap your local date and time to open today’s prayer."
+    : "Choose the row that matches your local date and time. US zones adjust for daylight saving."}</p>
 <div class="zones">${zones.map(([value, name]) =>
     `<button value="${value}"><span></span>${name}</button>`).join("")}</div>
-<script>${await kindleScript("time-zone")}</script>`);
+${welcome ? '<p class="zone-hint">You can change this in Settings under Time zone.</p>' : ""}
+<noscript><a href="./?calendar">Open calendar</a></noscript>
+<script>${script}</script>`);
 }
 
 // Use the app's actual controls, including their defaults and stored values.
@@ -308,7 +313,9 @@ export async function buildKindle(output = join(root, "kindle")) {
     return passages.get(citation);
   }
   await mkdir(output, { recursive: true });
-  await writeFile(join(output, "time-zone.html"), await timeZonePage());
+  const clockScript = await kindleScript("time-zone");
+  await writeFile(join(output, "welcome.html"), timeZonePage(clockScript, true));
+  await writeFile(join(output, "time-zone.html"), timeZonePage(clockScript));
   await writeFile(join(output, "today.min.js"), await kindleScript());
   for (const name of ["reader", "settings"]) {
     const style = (await read(`kindle/${name}.css`)).replace(/\/\*[\s\S]*?\*\//g, "")

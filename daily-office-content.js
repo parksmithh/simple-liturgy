@@ -1,5 +1,5 @@
-import { selectAppointedPsalms } from "./daily-office.js?v=0.3.181";
-import { prioritizedDates } from "./reading-pack-loader.js?v=0.3.181";
+import { selectAppointedPsalms } from "./daily-office.js?v=0.3.182";
+import { prioritizedDates } from "./reading-pack-loader.js?v=0.3.182";
 
 const DEFAULT_CONTENT_URLS = Object.freeze({
   riteTwo: "data/daily-office/rite-two.json",

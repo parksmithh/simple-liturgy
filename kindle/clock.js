@@ -3,12 +3,19 @@
 // to the browser's own offset.
 export var zoneKey = "simple-liturgy.kindle-zone";
 
+// When storage is unavailable the picker passes the choice in the URL.
+export function temporaryZone() {
+  var match = /^\?zone=([05-9])$/.exec(location.search);
+  return match ? Number(match[1]) : null;
+}
+
 export function savedZone() {
   try {
     var value = window.localStorage.getItem(zoneKey);
-    if (/^[5-9]$/.test(value)) return Number(value);
+    // Zero means the reader explicitly chose Device time.
+    if (/^[05-9]$/.test(value)) return Number(value);
   } catch (ignored) {}
-  return 0;
+  return null;
 }
 
 var hour = 3600000;

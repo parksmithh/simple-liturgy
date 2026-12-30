@@ -1,13 +1,17 @@
-import { prayerClock, savedZone } from "./clock.js";
+import { prayerClock, savedZone, temporaryZone } from "./clock.js";
 import { preferences as options, preference, commonOffice, cutoffHour, timedOffices, inOfficeHours, scriptureStatus, unavailableNote, pageTurn, swipeDirection, holdDelay, moved } from "../reader-rules.js";
 
 // Keep the bookmark on /kindle/. Everything linked from here also works
 // without scripts, including the dated page we load into the reader.
 (function () {
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
   // READER_BUILD is supplied by the generator, including on staging.
   var build = READER_BUILD;
   if (document.documentElement.getAttribute("data-build") !== build) {
-    var message = document.getElementById("today");
+    var message = byId("today");
     if (message) message.innerHTML = '<a href="?refresh=' + new Date().getTime() + '">Refresh reader</a>';
     return;
   }
@@ -24,7 +28,14 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   if (document.documentElement) document.documentElement.className = darkMode(saved("theme")) ? "dark" : "light";
   if (/[?&]calendar(?:=|&|$)/.test(location.search)) return;
 
-  var zone = savedZone();
+  var temporary = temporaryZone();
+  var query = temporary === null ? "" : location.search;
+  var zone = query ? temporary : savedZone();
+  var reader = byId("reader");
+  if (reader && zone === null && !location.hash) {
+    location.replace("welcome.html");
+    return;
+  }
 
   function localDay() {
     var date = prayerClock(zone).wall;
@@ -79,7 +90,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     scheduleRefresh(nextBoundary());
     var scheduled = scheduledOffice();
     for (var name in timedOffices) {
-      var button = document.getElementById("preview-" + name);
+      var button = byId("preview-" + name);
       if (button) button.style.display = scheduled === name ? "none" : "";
     }
   }
@@ -87,7 +98,6 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   var menuStyle;
   var today = localDay();
   var day = today;
-  var reader = document.getElementById("reader");
   var pinned = {};
   var pending, refreshOffice, officeTimer, showSimple, applyTheme, fitHome;
   var kjv, loadingKjv, refreshKjv, changedBuild;
@@ -97,7 +107,8 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   });
 
   function checkDay() {
-    if (savedZone() !== zone || (reader && localDay() !== today)) location.replace("./");
+    if (!query && savedZone() !== zone) location.replace("./");
+    else if (reader && localDay() !== today) location.replace("./" + query);
     else if (refreshOffice) refreshOffice();
   }
   window.onpageshow = checkDay;
@@ -111,7 +122,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   if (!reader) {
     window.onload = function () {
       day = document.getElementsByTagName("time")[0].getAttribute("datetime");
-      var list = document.getElementById("readings");
+      var list = byId("readings");
       var service = list && list.getAttribute("data-service");
       var direct = service || (location.hash && scheduledOffice());
       paginate(service || "", direct ? pinned : null, location.hash);
@@ -119,7 +130,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     return;
   }
   if (day < reader.getAttribute("data-first") || day > reader.getAttribute("data-last")) {
-    document.getElementById("today").innerHTML = "This date is outside the calendar. Check your device clock or choose a year.";
+    byId("today").innerHTML = "This date is outside the calendar. Check your device clock or choose a year.";
     return;
   }
 
@@ -166,13 +177,14 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   function loadOffice(service, manual, hash, date) {
     date = date || day;
     var file = officeFile(date, service);
-    var status = document.getElementById("today");
+    var destination = file + query;
+    var status = byId("today");
     if (!window.XMLHttpRequest || !status) {
-      location.replace(file);
+      location.replace(destination);
       return;
     }
     cancelLoad();
-    var link = '<a href="' + file + '">Open ' + officeTitle(service) + ' (' + date + ')</a>';
+    var link = '<a href="' + destination + '">Open ' + officeTitle(service) + ' (' + date + ')</a>';
     status.innerHTML = "Loading… " + link;
     if (fitHome) fitHome();
     window.scrollTo(0, 0);
@@ -184,8 +196,8 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       var office = page.match(/data-service="([^"]+)"/);
       if (!body || page.indexOf('data-build="' + build + '"') < 0 || page.indexOf('datetime="' + date + '"') < 0 || (office ? office[1] : "") !== service || !completeDay(body[1])) {
         status.innerHTML = "Unable to load. " + link +
-          (service ? ' · <a id="use-simple" href="' + date + '.html#readings">Simple Prayer</a>' : "");
-        if (service && showSimple) document.getElementById("use-simple").onclick = showSimple;
+          (service ? ' · <a id="use-simple" href="' + date + '.html' + query + '#readings">Simple Prayer</a>' : "");
+        if (service && showSimple) byId("use-simple").onclick = showSimple;
         if (fitHome) fitHome();
         return;
       }
@@ -198,7 +210,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
         loadingKjv = null;
       }
       if (!reader && window.history && window.history.replaceState) {
-        try { window.history.replaceState(null, "", file); } catch (ignored) {}
+        try { window.history.replaceState(null, "", destination); } catch (ignored) {}
       }
       (reader || document.body).innerHTML = body[1];
       paginate(service, manual, hash);
@@ -235,7 +247,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     var request = pending;
     pending = null;
     if (request) request.abort();
-    var status = document.getElementById("today");
+    var status = byId("today");
     if (status) status.innerHTML = "";
   }
 
@@ -259,13 +271,17 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
 
   function paginate(service, manual, hash) {
     var root = document.documentElement;
-    var overview = document.getElementById("overview");
-    var list = document.getElementById("readings");
-    var office = document.getElementById("office");
-    var menu = document.getElementById("menu");
-    var panel = document.getElementById("settings-page");
-    var close = document.getElementById("open-reader-button");
+    var overview = byId("overview");
+    var list = byId("readings");
+    var office = byId("office");
+    var menu = byId("menu");
+    var panel = byId("settings-page");
+    var close = byId("open-reader-button");
     if (!root || !overview || !list || !office || !panel || !menu || !close) return;
+    if (query) {
+      byId("top").getElementsByTagName("a")[0].href = "./" + query;
+      byId("zone").href += query;
+    }
     var columns = "columnCount" in root.style || "webkitColumnCount" in root.style;
     var timed = timedOffices[service];
     if (manual === pinned && !timed) prefs["prayer-format"] = service ? "full" : "simple";
@@ -308,7 +324,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
         var key = links[i].hash.slice(1);
         var skip = key === (morning ? "evening" : "morning");
         links[i].style.display = skip && prefs["psalm-display"] !== "together" ? "none" : "";
-        if (!skip) parts.push(document.getElementById(key));
+        if (!skip) parts.push(byId(key));
       }
     }
     refreshOffice = function () {
@@ -569,7 +585,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       window.scrollTo(0, 0);
       return false;
     };
-    var other = document.getElementById("other-office");
+    var other = byId("other-office");
     if (other) other.onclick = function () {
       loadOffice(service === "morning" ? "evening" : "morning", manual || pinned);
       return false;
@@ -581,7 +597,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       if (!timed && !pending && prefs["scripture-mode"] === "kjv") loadKjv();
     }
     function preview(name, format) {
-      var button = document.getElementById("preview-" + (format ? format + "-" : "") + name);
+      var button = byId("preview-" + (format ? format + "-" : "") + name);
       if (button) button.onclick = function () {
         var simple = format === "simple";
         var target = simple ? "" : name;
@@ -641,7 +657,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     for (var i = 0; i < links.length; i++) {
       links[i].officeIndex = i;
       links[i].onclick = start;
-      var part = document.getElementById(links[i].hash.slice(1));
+      var part = byId(links[i].hash.slice(1));
       if (service) parts.push(part);
       part.onclick = tap;
       part.ontouchstart = beginTouch;

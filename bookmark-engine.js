@@ -1,20 +1,20 @@
-import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.181";
+import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.182";
 import {
   DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
   MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TEXT,
   PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
   prayerHeading, scriptureKeyForNormalizedCitation, simpleSections,
-} from "./reader-sections.js?v=0.3.181";
+} from "./reader-sections.js?v=0.3.182";
 export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT, MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TEXT };
-import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.181";
-import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.181";
-import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.181";
-import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.181";
+import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.182";
+import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.182";
+import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.182";
+import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.182";
 import {
   adaptLegacyTimedOffice,
   officeDocumentToViewSections,
-} from "./office-document.js?v=0.3.181";
-import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.181";
+} from "./office-document.js?v=0.3.182";
+import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.182";
 
 export function parseBundle(text) {
   const readings = new Map();

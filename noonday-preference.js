@@ -1,5 +1,5 @@
-import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.181";
-import { timedOffices, inOfficeHours } from "./reader-rules.js?v=0.3.181";
+import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.182";
+import { timedOffices, inOfficeHours } from "./reader-rules.js?v=0.3.182";
 
 const { key: STORAGE_KEY, start, end } = timedOffices.noonday;
 

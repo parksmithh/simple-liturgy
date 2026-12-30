@@ -157,7 +157,7 @@ ${index.slice(start, end + "</fieldset>".length)}
 <p class="eyebrow">BCP 1979 · Daily Office</p><h1>Simple Liturgy</h1>
 ${card("theme", "Appearance", "System follows your device.")}
 ${card("font", "Reading font", "Uses fonts on this device.")}
-<a href="time-zone.html">Time zone</a>
+<a id="zone" href="time-zone.html">Time zone</a>
 ${card("prayer-format", "Morning and Evening Prayer", "Traditional includes the full Rite II office.", "<h3>Preview a service</h3>" + previews)}
 ${timedCard("noonday", "10 am – 2 pm")}
 ${timedCard("compline", "9 pm – 4 am")}

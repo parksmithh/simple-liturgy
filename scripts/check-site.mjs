@@ -1136,6 +1136,22 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       assert(reader.innerHTML === entry && status.innerHTML.includes('href="2026-12-17.html"'),
         "a failed or stale download preserves the calendar and direct link");
     }
+    delete window.localStorage;
+    destination = midnight = null;
+    browser.location.search = "?zone=6";
+    clock.setTime(Date.parse("2026-12-18T05:59:00Z"));
+    response = { status: 200, responseText: await read("2026-12-17.html") };
+    runInNewContext(todayScript, browser);
+    window.onfocus();
+    window.onpageshow();
+    assert(!destination && midnight, "the temporary clock survives focus and page restoration");
+    clock.setTime(clock.getTime() + 60000);
+    midnight();
+    assert(destination === "./?zone=6", "Central midnight retains the temporary clock");
+
+    clock.setTime(new Date(2026, 11, 17, 0, 1).getTime());
+    browser.location.search = "";
+    window.localStorage = { getItem: key => key === "simple-liturgy.kindle-zone" ? "0" : null };
     delete window.XMLHttpRequest;
     runInNewContext(todayScript, browser);
     assert(destination === "2026-12-17.html", "browsers without XHR open the dated page directly");
@@ -1199,24 +1215,43 @@ await checkAsync("Kindle clock setup remembers Device time and handles blocked s
   const { kindleScript } = await import("./build-kindle.mjs");
   const script = await kindleScript("time-zone");
   const saved = new Map();
-  let destination;
-  const button = { value: "0", setAttribute() {}, getElementsByTagName: () => [{}] };
-  const window = { setTimeout() {}, clearTimeout() {}, localStorage: {
+  let destination, tick;
+  function row(value) {
+    const span = {};
+    return { value, span, setAttribute() {}, getElementsByTagName: () => [span] };
+  }
+  const device = row("0"), central = row("6");
+  const window = { setTimeout(fn) { tick = fn; }, clearTimeout() {}, localStorage: {
     getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value),
   } };
-  const document = { getElementById: id => id === "welcome", getElementsByTagName: () => [button] };
+  const document = { getElementById: id => id === "welcome", getElementsByTagName: () => [device, central] };
   const location = { replace: path => { destination = path; } };
-  runInNewContext(script, { window, document, location });
-  assert(!destination, "first visit waits for a choice");
-  button.onclick();
+  let instant = "2026-12-24T23:59:00Z";
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = "UTC";
+    runInNewContext(script, { window, document, location,
+      Date: class extends Date { constructor(...args) { super(...(args.length ? args : [instant])); } },
+    });
+    assert(!destination, "first visit waits for a choice");
+    assert(device.span.innerHTML === "12/24 · 11:59 pm" && central.span.innerHTML === "12/24 · 5:59 pm",
+      "compare the Kindle's UTC clock to Central");
+    instant = "2026-12-25T00:00:00Z";
+    tick();
+    assert(device.span.innerHTML === "12/25 · 12:00 am" && central.span.innerHTML === "12/24 · 6:00 pm",
+      "the minute refresh updates each local date");
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+  device.onclick();
   assert(saved.get("simple-liturgy.kindle-zone") === "0" && destination === "./", "device time is an explicit choice");
   destination = null;
   window.onpageshow();
   assert(destination === "./", "a bookmark to completed setup goes to the reader");
   saved.clear();
   window.localStorage.setItem = () => { throw Error("blocked"); };
-  button.value = "6";
-  button.onclick();
+  central.onclick();
   assert(destination === "./?zone=6", "a write failure still opens today with the chosen time");
 });
 

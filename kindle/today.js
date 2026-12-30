@@ -1,4 +1,4 @@
-import { prayerClock, savedZone } from "./clock.js";
+import { prayerClock, savedZone, temporaryZone } from "./clock.js";
 import { preferences as options, preference, commonOffice, cutoffHour, timedOffices, inOfficeHours, scriptureStatus, unavailableNote, pageTurn, swipeDirection, holdDelay, moved } from "../reader-rules.js";
 
 // Keep the bookmark on /kindle/. Everything linked from here also works
@@ -28,10 +28,9 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   if (document.documentElement) document.documentElement.className = darkMode(saved("theme")) ? "dark" : "light";
   if (/[?&]calendar(?:=|&|$)/.test(location.search)) return;
 
-  // When storage is unavailable the picker passes the choice in the URL.
-  var temporary = /^\?zone=([05-9])$/.exec(location.search);
-  var zone = temporary ? Number(temporary[1]) : savedZone();
-  var query = temporary ? location.search : "";
+  var temporary = temporaryZone();
+  var query = temporary === null ? "" : location.search;
+  var zone = query ? temporary : savedZone();
   var reader = byId("reader");
   if (reader && zone === null && !location.hash) {
     location.replace("welcome.html");
@@ -108,7 +107,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   });
 
   function checkDay() {
-    if (!temporary && savedZone() !== zone) location.replace("./");
+    if (!query && savedZone() !== zone) location.replace("./");
     else if (reader && localDay() !== today) location.replace("./" + query);
     else if (refreshOffice) refreshOffice();
   }
@@ -178,13 +177,14 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
   function loadOffice(service, manual, hash, date) {
     date = date || day;
     var file = officeFile(date, service);
+    var destination = file + query;
     var status = byId("today");
     if (!window.XMLHttpRequest || !status) {
-      location.replace(file + query);
+      location.replace(destination);
       return;
     }
     cancelLoad();
-    var link = '<a href="' + file + query + '">Open ' + officeTitle(service) + ' (' + date + ')</a>';
+    var link = '<a href="' + destination + '">Open ' + officeTitle(service) + ' (' + date + ')</a>';
     status.innerHTML = "Loading… " + link;
     if (fitHome) fitHome();
     window.scrollTo(0, 0);
@@ -210,7 +210,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
         loadingKjv = null;
       }
       if (!reader && window.history && window.history.replaceState) {
-        try { window.history.replaceState(null, "", file); } catch (ignored) {}
+        try { window.history.replaceState(null, "", destination); } catch (ignored) {}
       }
       (reader || document.body).innerHTML = body[1];
       paginate(service, manual, hash);
@@ -278,7 +278,10 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     var panel = byId("settings-page");
     var close = byId("open-reader-button");
     if (!root || !overview || !list || !office || !panel || !menu || !close) return;
-    if (temporary) byId("top").getElementsByTagName("a")[0].href = "./" + query;
+    if (query) {
+      byId("top").getElementsByTagName("a")[0].href = "./" + query;
+      byId("zone").href += query;
+    }
     var columns = "columnCount" in root.style || "webkitColumnCount" in root.style;
     var timed = timedOffices[service];
     if (manual === pinned && !timed) prefs["prayer-format"] = service ? "full" : "simple";

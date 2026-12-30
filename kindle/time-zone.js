@@ -1,10 +1,12 @@
-import { prayerClock, savedZone, zoneKey } from "./clock.js";
+import { prayerClock, savedZone, temporaryZone, zoneKey } from "./clock.js";
 
 var welcome = document.getElementById("welcome");
+var temporary = welcome ? null : temporaryZone();
+if (temporary !== null) document.getElementById("top").getElementsByTagName("a")[0].href += location.search;
 var timer;
 var choices = document.getElementsByTagName("button");
 function refresh() {
-  var selected = savedZone();
+  var selected = temporary === null ? savedZone() : temporary;
   // A Kindle may have bookmarked the welcome page itself.
   if (welcome && selected !== null) {
     location.replace("./");

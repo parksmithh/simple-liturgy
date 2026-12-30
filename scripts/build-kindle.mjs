@@ -121,7 +121,7 @@ function timeZonePage(script, welcome = false) {
 ${pageAppearance}
 ${welcome ? '<div class="masthead" id="welcome"><strong>Simple Liturgy</strong></div>' : masthead("./", "Back")}
 <h1>${heading}</h1>
-<p id="notice">${welcome
+<p id="notice" role="status">${welcome
     ? "Tap your local date and time to open today’s prayer."
     : "Choose the row that matches your local date and time. US zones adjust for daylight saving."}</p>
 <div class="zones">${zones.map(([value, name]) =>
@@ -373,14 +373,24 @@ export async function buildKindle(output = join(root, "kindle")) {
     await writeFile(join(output, `${year}.html`), calendar(year, days));
     links.push(`<a href="${year}.html">${year}</a>`);
   }
+  // Give feedback before the reader bundle arrives. Without JS the calendar stays visible.
   const index = page("Daily Prayer", `<div id="reader" data-first="${dates[0]}" data-last="${dates.at(-1)}">
 ${masthead("./", "Today")}
-<p id="today"></p>
+<p id="today" role="status"></p>
+<script>
+var opening=document.getElementById("today");
+function showCalendar(){if(opening.className)opening.className=opening.innerHTML=""}
+if(!/[?&]calendar(?:=|&|$)/.test(location.search)){
+  opening.className="opening";
+  opening.innerHTML="Loading daily prayer…";
+  window.setTimeout(showCalendar,15000);
+}
+</script>
 <h1>Choose a year</h1>
 <div class="calendar">${links.join(" ")}</div>
 <p class="version">${appVersionLabel()}</p>
 </div>
-<script src="today.min.js?v=${BUILD_ID}"></script>`);
+<script src="today.min.js?v=${BUILD_ID}" onerror="showCalendar()"></script>`);
   await writeFile(join(output, "index.html"), index);
   await verifyRelease(output);
 }

@@ -3,16 +3,28 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
 
 // Keep the bookmark on /kindle/. Everything linked from here also works
 // without scripts, including the dated page we load into the reader.
-(function () {
+// Local names for frequently used browser globals keep the bundle under the bookmark limit.
+(function (window, document) {
   function byId(id) {
     return document.getElementById(id);
   }
 
+  function byTag(parent, name) {
+    return parent.getElementsByTagName(name);
+  }
+
+  function data(element, key) {
+    return element.getAttribute("data-" + key);
+  }
+
   // READER_BUILD is supplied by the generator, including on staging.
   var build = READER_BUILD;
-  if (document.documentElement.getAttribute("data-build") !== build) {
-    var message = byId("today");
-    if (message) message.innerHTML = '<a href="?refresh=' + new Date().getTime() + '">Refresh reader</a>';
+  var message = byId("today");
+  if (data(document.documentElement, "build") !== build) {
+    if (message) {
+      message.className = "";
+      message.innerHTML = '<a href="?refresh=' + new Date().getTime() + '">Refresh reader</a>';
+    }
     return;
   }
   // Use the saved paper color while the selected day is still loading.
@@ -121,16 +133,17 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
 
   if (!reader) {
     window.onload = function () {
-      day = document.getElementsByTagName("time")[0].getAttribute("datetime");
+      day = byTag(document, "time")[0].getAttribute("datetime");
       var list = byId("readings");
-      var service = list && list.getAttribute("data-service");
+      var service = list && data(list, "service");
       var direct = service || (location.hash && scheduledOffice());
       paginate(service || "", direct ? pinned : null, location.hash);
     };
     return;
   }
-  if (day < reader.getAttribute("data-first") || day > reader.getAttribute("data-last")) {
-    byId("today").innerHTML = "This date is outside the calendar. Check your device clock or choose a year.";
+  if (day < data(reader, "first") || day > data(reader, "last")) {
+    message.className = "";
+    message.innerHTML = "This date is outside the calendar. Check your device clock or choose a year.";
     return;
   }
 
@@ -183,19 +196,23 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       location.replace(destination);
       return;
     }
-    cancelLoad();
-    var link = '<a href="' + destination + '">Open ' + officeTitle(service) + ' (' + date + ')</a>';
-    status.innerHTML = "Loading… " + link;
-    if (fitHome) fitHome();
+    if (fitHome) cancelLoad();
     window.scrollTo(0, 0);
     var request = pending = new XMLHttpRequest();
+    // Avoid repainting the outline for fast turns or a superseded request.
+    window.setTimeout(function () {
+      if (pending !== request) return;
+      status.innerHTML = "Loading " + officeTitle(service) + "…";
+      if (fitHome) fitHome();
+    }, 250);
     getText(request, file, function (page) {
       if (request !== pending) return;
       pending = null;
       var body = page.match(/<body>([\s\S]+)<\/body>/);
       var office = page.match(/data-service="([^"]+)"/);
       if (!body || page.indexOf('data-build="' + build + '"') < 0 || page.indexOf('datetime="' + date + '"') < 0 || (office ? office[1] : "") !== service || !completeDay(body[1])) {
-        status.innerHTML = "Unable to load. " + link +
+        status.className = "";
+        status.innerHTML = 'Unable to load. <a href="' + destination + '">Open ' + officeTitle(service) + ' (' + date + ')</a>' +
           (service ? ' · <a id="use-simple" href="' + date + '.html' + query + '#readings">Simple Prayer</a>' : "");
         if (service && showSimple) byId("use-simple").onclick = showSimple;
         if (fitHome) fitHome();
@@ -219,7 +236,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
 
   // Plain controls and classic JS also work on browsers without modules.
   function preferences(panel, root) {
-    var inputs = panel.getElementsByTagName("input");
+    var inputs = byTag(panel, "input");
     function apply() {
       root.className = (darkMode(prefs.theme) ? "dark " : "") + prefs["psalm-display"] + " " + prefs["scripture-mode"] + " " + prefs["reading-font"] +
         (prefs["prayer-format"] === "full" ? " full" : "");
@@ -279,14 +296,14 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     var close = byId("open-reader-button");
     if (!root || !overview || !list || !office || !panel || !menu || !close) return;
     if (query) {
-      byId("top").getElementsByTagName("a")[0].href = "./" + query;
+      byTag(byId("top"), "a")[0].href = "./" + query;
       byId("zone").href += query;
     }
     var columns = "columnCount" in root.style || "webkitColumnCount" in root.style;
     var timed = timedOffices[service];
     if (manual === pinned && !timed) prefs["prayer-format"] = service ? "full" : "simple";
     preferences(panel, root);
-    var links = list.getElementsByTagName("a");
+    var links = byTag(list, "a");
     var parts = [];
     var section = -1;
     var text, stride, count, current, anchor, label, title;
@@ -297,7 +314,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     var bar = document.createElement("div");
     bar.id = "turns";
     bar.innerHTML = '<button>‹</button><button></button><button>›</button>';
-    var buttons = bar.getElementsByTagName("button");
+    var buttons = byTag(bar, "button");
     var homeClass = overview.className;
     function updateFooter() {
       var reading = section >= 0;
@@ -306,8 +323,8 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       overview.className = homeClass + (day === now ? "" : day < now ? " past" : " future");
       buttons[0].setAttribute("aria-label", "Previous" + unit);
       buttons[2].setAttribute("aria-label", "Next" + unit);
-      buttons[0].disabled = !reading && !overview.getAttribute("data-prev");
-      buttons[2].disabled = !reading && !overview.getAttribute("data-next");
+      buttons[0].disabled = !reading && !data(overview, "prev");
+      buttons[2].disabled = !reading && !data(overview, "next");
       buttons[1].setAttribute("aria-label", reading ? "Return to outline" : day === now ? "Begin " + officeTitle(service) : "Today");
       buttons[1].innerHTML = reading ? '<span class="contents"></span>' : day === now ? '<span class="play"></span>' : "Today";
     }
@@ -344,27 +361,27 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     if (officeTimer) window.clearTimeout(officeTimer);
 
     refreshKjv = function () {
-      if (section >= 0 && prefs["scripture-mode"] === "kjv" && text && text.getAttribute("data-source") === "web") {
+      if (section >= 0 && prefs["scripture-mode"] === "kjv" && text && data(text, "source") === "web") {
         open(section, enterLast);
       }
     };
 
     function readingText(part) {
-      var block = part.getElementsByTagName("div")[0];
-      var source = block.getAttribute("data-source");
+      var block = byTag(part, "div")[0];
+      var source = data(block, "source");
       if (!source) return block;
       var mode = prefs["scripture-mode"];
       if (mode === "off") return null;
       if (source === mode && !block.original) return block;
       if (!block.original) block.original = block.innerHTML;
-      var verses = source === mode ? block.original : mode === "kjv" && kjv && kjv[service ? block.getAttribute("data-reading") : part.id];
+      var verses = source === mode ? block.original : mode === "kjv" && kjv && kjv[service ? data(block, "reading") : part.id];
       if (typeof verses === "string" && verses.trim()) {
         block.innerHTML = verses;
         return block;
       }
       // The static page can fall back to a labeled KJV passage when WEB
       // lacks it. Never present that text as the requested WEB edition.
-      var citation = part.getElementsByTagName("h3")[0].innerHTML;
+      var citation = byTag(part, "h3")[0].innerHTML;
       var retry = mode === "kjv" && !loadingKjv;
       block.innerHTML = '<h3 class="cite">' + citation + '</h3>' +
         (mode === "web" ? unavailableNote() : scriptureStatus(retry));
@@ -443,7 +460,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       label.innerHTML = title;
       number.innerHTML = " (1/1)";
       var reserved = header.offsetHeight;
-      var headings = text.getElementsByTagName("h3");
+      var headings = byTag(text, "h3");
       for (var i = 0; i < headings.length; i++) {
         label.innerHTML = headings[i].innerHTML;
         reserved = Math.max(reserved, header.offsetHeight);
@@ -483,7 +500,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
       enterLast = last;
       var part = parts[index];
       document.body.className = "paged reading";
-      var header = part.getElementsByTagName("h2")[0];
+      var header = byTag(part, "h2")[0];
       label = header.firstChild;
       title = label.innerHTML;
       header.appendChild(number);
@@ -560,7 +577,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     }
     function navigate(direction) {
       if (section >= 0) return turn(direction);
-      var date = overview.getAttribute(direction > 0 ? "data-next" : "data-prev");
+      var date = data(overview, direction > 0 ? "next" : "prev");
       if (date) loadOffice(service || "", manual, null, date);
     }
     function start() {
@@ -577,7 +594,7 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
         menuStyle.rel = "stylesheet";
         menuStyle.href = "settings.min.css?v=" + build;
         menuStyle.onerror = function () { menuStyle = null; };
-        document.getElementsByTagName("head")[0].appendChild(menuStyle);
+        byTag(document, "head")[0].appendChild(menuStyle);
       }
       cancelLoad();
       syncPreviews();
@@ -669,4 +686,4 @@ import { preferences as options, preference, commonOffice, cutoffHour, timedOffi
     if (!timed && (manual || scheduledOffice() === service) && prefs["scripture-mode"] === "kjv") loadKjv();
     open(initial);
   }
-}());
+}(window, document));

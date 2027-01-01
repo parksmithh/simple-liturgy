@@ -828,6 +828,8 @@ await checkAsync("the published reader needs only its entry script to start", as
 });
 
 await checkAsync("a failed or stalled app import gives the reader a working retry", async () => {
+  // WebKit can reuse a failed module preload across location.reload().
+  assert(!indexHtml.includes('rel="modulepreload"'), "let Retry request the reader again in WebKit");
   const source = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
     .replace(`import("./app.js?v=${APP_VERSION}")`, "loadReader()");
   for (const outcome of ["failed", "stalled", "ready"]) {

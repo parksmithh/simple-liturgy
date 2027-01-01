@@ -1,0 +1,9 @@
+.rite h4 { font-size: 1.3em; line-height: 1.1; margin: 0 0 .25em; }
+.rite h4, .rite .source:first-child, .rite h4 + .source, .rite .rubric { -webkit-column-break-after: avoid; break-after: avoid; }
+.rite .source, .rite .rubric { padding: 0; font-size: .85em; font-style: italic; }
+.rite strong { display: block; padding-left: .8em; -webkit-column-break-before: avoid; break-before: avoid; }
+.psalter p, .canticle p { -webkit-column-break-inside: avoid; break-inside: avoid; }
+.prose p, .rite .gloria { padding: 0; }
+.rite .gloria { font-size: 1.1em; line-height: 1.4; }
+.canticle p { padding-left: 3em; }
+.canticle b { margin-left: -4em; width: 3.7em; }

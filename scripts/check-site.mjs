@@ -1193,6 +1193,8 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     const icon = await readFile(join(output, icons[0][1]));
     assert(icon.toString("ascii", 1, 4) === "PNG" && icon.length < 12 * 1024, "small, standalone PNG");
     const style = await read("reader.min.css");
+    assert(!style.includes(".rite h4") && (await read("2026-12-16.morning.html")).includes(".rite h4"),
+      "office prose styles travel with the office, outside the Simple Prayer bookmark");
     const webRed = (await readText("design-tokens.css")).match(/--color-bwr-red:\s*(#[a-f0-9]+)/i)?.[1];
     assert(webRed && style.match(/--red:\s*(#[a-f0-9]{6})/i)?.[1] === webRed, "Kindle shares the light web red");
     const darkRed = style.match(/--dark-red:\s*#([a-f0-9]{6})/i)?.[1];
@@ -1219,8 +1221,9 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     const order = ["opening", "morning", "evening", "first", "second", "gospel", "moment", "closing", "gloria"];
     const sections = [...day.matchAll(/class="passage" id="([^"]+)"/g)].map(match => match[1]);
     assert(sections.join() === order.join(), "page turns cover prayer through Gloria in reading order");
-    assert(day.includes("A Moment of Prayer") && day.includes("Offer your own prayers, intercessions, and thanksgivings."),
-      "Kindle Simple Prayer includes the moment of prayer after the last reading");
+    const moment = day.split('id="moment">')[1].split('<a class="back"')[0];
+    assert(day.includes(`href="#moment">${MOMENT_OF_PRAYER_HEADING}</a>`) && moment.includes('class="moment"')
+      && plain(moment) === `${MOMENT_OF_PRAYER_HEADING} ${MOMENT_OF_PRAYER_TEXT}`, "Kindle shows one prayer card with no extra label");
     assert(day.match(/class="back" href="#readings"/g)?.length === order.length,
       "every section has a way back without scripting");
     for (const section of sections) {
@@ -1879,13 +1882,13 @@ await checkAsync("Simple Prayer skips unassigned readings in contents and both p
   assert(gospel.focus === "GS", "advance to the Gospel");
   assert(handle(gospel, "PREV_READING", easter).focus === "OT", "go back to Exodus");
   const moment = handle(gospel, "NEXT_READING", easter);
-  assert(moment.focus === "MOMENT_OF_PRAYER", "after the last reading, open A Moment of Prayer");
+  assert(moment.focus === "MOMENT_OF_PRAYER", "after the last reading, open Moment of prayer");
   assert(handle(moment, "NEXT_READING", easter).focus === "LORDS_PRAYER", "then open The Lord's Prayer");
   const noGospel = model(bundle, { offset: 0, focus: null }, "2026-12-26");
-  assert(noGospel.values.GS === "-" && noGospel.focusOrder.at(-3) === "MOMENT_OF_PRAYER", "Holy Days without a Gospel still place A Moment of Prayer after the last lesson");
+  assert(noGospel.values.GS === "-" && noGospel.focusOrder.at(-3) === "MOMENT_OF_PRAYER", "Holy Days without a Gospel still place Moment of prayer after the last lesson");
   const lastLesson = noGospel.focusOrder[noGospel.focusOrder.indexOf("MOMENT_OF_PRAYER") - 1];
-  assert(["OT", "NT"].includes(lastLesson), "the step before A Moment of Prayer is the last appointed lesson");
-  assert(handle({ offset: 0, focus: lastLesson }, "NEXT_READING", noGospel).focus === "MOMENT_OF_PRAYER", "advance from the last lesson to A Moment of Prayer");
+  assert(["OT", "NT"].includes(lastLesson), "the step before Moment of prayer is the last appointed lesson");
+  assert(handle({ offset: 0, focus: lastLesson }, "NEXT_READING", noGospel).focus === "MOMENT_OF_PRAYER", "advance from the last lesson to Moment of prayer");
 });
 
 check("back into an unmeasured canticle uses its last fitted page", () => {
@@ -1910,17 +1913,17 @@ check("reader navigation helpers still map gestures", () => {
   assert(dateWithOffset("2026-09-08", 1) === "2026-09-09", "date offset");
 });
 
-check("Simple Liturgy focus order includes A Moment of Prayer and The Lord's Prayer", () => {
+check("Simple Liturgy focus order includes Moment of prayer and The Lord's Prayer", () => {
   assert(
     DAILY_FOCUS_ORDER.join(",") === "PRAYER,PS,OT,NT,GS,MOMENT_OF_PRAYER,LORDS_PRAYER,GLORIA",
     `focus order is ${DAILY_FOCUS_ORDER.join(",")}`,
   );
   const afterGospel = handle({ offset: 0, focus: "GS", focusPage: 0 }, "NEXT_READING");
-  assert(afterGospel.focus === "MOMENT_OF_PRAYER", "next after Gospel must open A Moment of Prayer");
+  assert(afterGospel.focus === "MOMENT_OF_PRAYER", "next after Gospel must open Moment of prayer");
   const afterMoment = handle({ offset: 0, focus: "MOMENT_OF_PRAYER", focusPage: 0 }, "NEXT_READING");
-  assert(afterMoment.focus === "LORDS_PRAYER", "next after A Moment of Prayer must open The Lord's Prayer");
+  assert(afterMoment.focus === "LORDS_PRAYER", "next after Moment of prayer must open The Lord's Prayer");
   const previousFromPrayer = handle({ offset: 0, focus: "LORDS_PRAYER", focusPage: 0 }, "PREV_READING");
-  assert(previousFromPrayer.focus === "MOMENT_OF_PRAYER", "previous from The Lord's Prayer must open A Moment of Prayer");
+  assert(previousFromPrayer.focus === "MOMENT_OF_PRAYER", "previous from The Lord's Prayer must open Moment of prayer");
   const afterPrayer = handle({ offset: 0, focus: "LORDS_PRAYER", focusPage: 0 }, "NEXT_READING");
   assert(afterPrayer.focus === "GLORIA", "next after The Lord's Prayer must open Gloria");
   const previousFromGloria = handle({ offset: 0, focus: "GLORIA", focusPage: 0 }, "PREV_READING");
@@ -1929,8 +1932,8 @@ check("Simple Liturgy focus order includes A Moment of Prayer and The Lord's Pra
   assert(opened.focus === "PRAYER", "overview Lord's Prayer must start focus at the beginning");
   assert(opened.focusPage === 0, "overview Lord's Prayer must start on the first page");
   const moment = handle({ offset: 0, focus: null, focusPage: 0 }, "MOMENT_OF_PRAYER");
-  assert(moment.focus === "PRAYER", "overview A Moment of Prayer must start focus at the beginning");
-  assert(moment.focusPage === 0, "overview A Moment of Prayer must start on the first page");
+  assert(moment.focus === "PRAYER", "overview Moment of prayer must start focus at the beginning");
+  assert(moment.focusPage === 0, "overview Moment of prayer must start on the first page");
   const gloria = handle({ offset: 0, focus: null, focusPage: 0 }, "GLORIA");
   assert(gloria.focus === "PRAYER", "overview Gloria must start focus at the beginning");
   assert(gloria.focusPage === 0, "overview Gloria must start on the first page");
@@ -1970,14 +1973,17 @@ await checkAsync("Simple Liturgy Lord's Prayer renders in focus and overview", a
   assert(!overview.includes('data-event="GLORIA"'), "overview must not jump to Gloria");
   assert(!overview.includes('data-event="PRAYER"'), "overview must not jump to Opening Prayer");
   assert(overview.includes(LORDS_PRAYER_HEADING), "overview must use the shared heading");
-  assert(overview.includes(MOMENT_OF_PRAYER_HEADING), "overview must include A Moment of Prayer");
+  assert(overview.includes(MOMENT_OF_PRAYER_HEADING), "overview must include Moment of prayer");
   assert(!overview.includes("Our Father in heaven"), "overview must be label-only");
-  assert(!overview.includes("Offer your own prayers"), "overview moment of prayer must be label-only");
+  assert(!overview.includes(MOMENT_OF_PRAYER_TEXT), "overview moment of prayer must be label-only");
   const momentFocus = screenHtml(model(bundle, { offset: 0, focus: "MOMENT_OF_PRAYER", focusPage: 0 }, today, collects));
   assert(momentFocus.includes(`data-reading="MOMENT_OF_PRAYER"`), "focus must target MOMENT_OF_PRAYER");
-  assert(momentFocus.includes(MOMENT_OF_PRAYER_HEADING), "focus label must use the shared moment heading");
-  assert(momentFocus.includes("prayer-text moment-of-prayer-text"), "focus body must use prayer-text plus moment-of-prayer-text");
-  assert(momentFocus.includes("Keep silence.<br> Offer your own prayers, intercessions, and thanksgivings."), "focus must invite a quiet pause");
+  assert(MOMENT_OF_PRAYER_HEADING === "Moment of prayer" && MOMENT_OF_PRAYER_TEXT === "Worship · Listen · Tell · Ask",
+    "the prayer prompts follow the approved order");
+  const card = momentFocus.split('data-reading="MOMENT_OF_PRAYER">')[1];
+  assert(card.includes('class="timed-office-aside moment-of-prayer"')
+    && card.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() === `${MOMENT_OF_PRAYER_HEADING} ${MOMENT_OF_PRAYER_TEXT}`,
+    "focus shows only the prayer block with the heading and prompts");
   const focus = screenHtml(model(bundle, { offset: 0, focus: "LORDS_PRAYER", focusPage: 0 }, today, collects));
   assert(focus.includes(`data-reading="LORDS_PRAYER"`), "focus must target LORDS_PRAYER");
   assert(focus.includes(LORDS_PRAYER_HEADING), "focus label must use the shared heading");

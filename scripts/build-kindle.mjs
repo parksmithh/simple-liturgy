@@ -221,7 +221,7 @@ function officeTabs(date, service) {
   }).join("") + "</div>";
 }
 
-function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document) {
+function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document, officeStyle) {
   const service = document?.service;
   const timed = timedOffices[service];
   const { date, prayer, psalms } = view;
@@ -249,7 +249,7 @@ function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document) {
   }
   const parts = document ? traditionalParts(document, scripture) : simple.map(({ id, label, citation, reference, text }) =>
     citation ? scripture(id, label, citation, reference)
-      : [id, label, "", prayerText(text), id === "opening" ? prayerHeading(prayer) : label]);
+      : [id, label, "", id === "moment" ? escapeHtml(text) : prayerText(text), id === "opening" ? prayerHeading(prayer) : label]);
   const links = document && !timed ? traditionalLinks(parts) : parts.map(([key, name, text]) => {
     const symbol = isPsalm(key) ? psalmOfficeIcon(key) : "";
     const label = !symbol ? escapeHtml(name) : `<span class="single">${name}</span>` +
@@ -265,17 +265,19 @@ function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document) {
     const office = value => `<span class="one">${escapeHtml(value)}</span>`;
     const label = isPsalm(key) ? '<span class="pair">Psalms</span>' + office(name) : escapeHtml(title);
     const citation = isPsalm(key) ? `<span class="pair">${psalmPair}</span>` + office(text) : escapeHtml(text);
+    const body = key === "moment"
+      ? `<div class="text"><div class="moment"><h2><span>${label}</span></h2><p>${content}</p></div></div>`
+      : `<h2>${label}</h2>${text && !timed ? `<h3 class="reference">${citation}</h3>` : ""}${content}`;
     return `<div class="passage" id="${key}">
-<h2>${label}</h2>
-${text && !timed ? `<h3 class="reference">${citation}</h3>` : ""}
-${content}
+${body}
 <a class="back" href="#readings">Back to readings</a>
 </div>`;
   });
 
   const day = new Date(date);
   const feastLink = `<a href="${view.feastFile}">Upcoming feast days</a>`;
-  return page(title, `<div id="today" role="status"></div>
+  // Kindle swaps the body on office changes. Keep office-only rules with that body.
+  return page(title, `${document ? `<style>${officeStyle}</style>` : ""}<div id="today" role="status"></div>
 <div id="overview" data-prev="${view.prev}" data-next="${view.next}"${service && !timed ? ' class="traditional"' : ""}>
 <a id="menu" class="menu" href="./?calendar" aria-label="Calendar">Calendar</a>
 <h1 id="top"><a href="./" aria-label="Return to today. ${title}. ${escapeHtml(description)}" aria-describedby="office"><span class="weekday">${weekday.format(day)}</span>${banner ? `<span class="feast">${escapeHtml(banner)}</span>` : ""}
@@ -317,10 +319,13 @@ export async function buildKindle(output = join(root, "kindle")) {
   await writeFile(join(output, "welcome.html"), timeZonePage(clockScript, true));
   await writeFile(join(output, "time-zone.html"), timeZonePage(clockScript));
   await writeFile(join(output, "today.min.js"), await kindleScript());
-  for (const name of ["reader", "settings"]) {
-    const style = (await read(`kindle/${name}.css`)).replace(/\/\*[\s\S]*?\*\//g, "")
+  async function stylesheet(name) {
+    return (await read(`kindle/${name}.css`)).replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/\s*([{};,])\s*/g, "$1").replace(/: /g, ":").replace(/;}/g, "}");
-    await writeFile(join(output, `${name}.min.css`), style);
+  }
+  const officeStyle = await stylesheet("office");
+  for (const name of ["reader", "settings"]) {
+    await writeFile(join(output, `${name}.min.css`), await stylesheet(name));
   }
   const feasts = upcomingFeastDays(bundle, dates[0]);
   for (let i = 0; i <= feasts.length; i++) {
@@ -349,7 +354,7 @@ export async function buildKindle(output = join(root, "kindle")) {
     while (feasts[nextFeast]?.date < date) nextFeast++;
     const dated = { ...view, feastFile: feastFile(feasts[nextFeast]), prev: dates[index - 1] || "", next: dates[index + 1] || "" };
     const simple = printSections(dated);
-    const render = document => dailyPrayer(dated, simple, readPassage, icons.get(asset), settings, translations, document);
+    const render = document => dailyPrayer(dated, simple, readPassage, icons.get(asset), settings, translations, document, officeStyle);
     await writeDay(".html", render());
     const day = bundle.dates.get(date);
     for (const service of ["morning", "evening"]) {

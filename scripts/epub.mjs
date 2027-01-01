@@ -39,13 +39,17 @@ export function calendar(start = "2027-01-01", count = 365) {
     const date = dateWithOffset(start, index);
     const view = model(bundle, createState(), date, collects);
     if (view.date !== date || view.error || !view.prayer?.text?.trim()) throw Error(`${date}: incomplete Simple Prayer`);
-    const parts = printSections(view).map(part => ({
+    // Keep the print edition’s prose invitation in place of the interactive readers’ card.
+    const parts = printSections(view).map(part => part.id === "moment" ? {
+      id: part.id, label: "A Moment of Prayer", heading: "A Moment of Prayer",
+      text: "Keep silence.\nOffer your own prayers, intercessions, and thanksgivings.",
+    } : {
       id: part.id,
       label: part.label,
       heading: part.id === "opening" ? prayerHeading(view.prayer) : part.label,
       reference: part.reference || part.citation,
       text: part.text,
-    }));
+    });
     return { date, occasion: readerBanner(view) || feasts.get(date) || view.label, parts };
   });
 }

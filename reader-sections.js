@@ -1,9 +1,6 @@
 export const DAILY_FOCUS_ORDER = ["PRAYER", "PS", "OT", "NT", "GS", "MOMENT_OF_PRAYER", "LORDS_PRAYER", "GLORIA"];
-export const MOMENT_OF_PRAYER_HEADING = "A Moment of Prayer";
-export const MOMENT_OF_PRAYER_TEXT = [
-  "Keep silence.",
-  "Offer your own prayers, intercessions, and thanksgivings.",
-].join("\n");
+export const MOMENT_OF_PRAYER_HEADING = "Moment of prayer";
+export const MOMENT_OF_PRAYER_TEXT = "Worship · Listen · Tell · Ask";
 export const LORDS_PRAYER_HEADING = "The Lord’s Prayer";
 export const LORDS_PRAYER_TEXT = [
   "Our Father in heaven,",

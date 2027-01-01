@@ -41,7 +41,7 @@ export function calendar(start = "2027-01-01", count = 365) {
     if (view.date !== date || view.error || !view.prayer?.text?.trim()) throw Error(`${date}: incomplete Simple Prayer`);
     // Keep the print edition’s prose invitation in place of the interactive readers’ card.
     const parts = printSections(view).map(part => part.id === "moment" ? {
-      id: part.id, label: "A Moment of Prayer", heading: "A Moment of Prayer",
+      id: part.id, label: part.label, heading: part.label,
       text: "Keep silence.\nOffer your own prayers, intercessions, and thanksgivings.",
     } : {
       id: part.id,

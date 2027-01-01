@@ -8,7 +8,7 @@ import {
   createState, escapeHtml,
   model, parseBundle, parseCollects, psalmOfficeIcon, readerHeader, upcomingFeastDays, usesNumberedVerseLayout,
 } from "../bookmark-engine.js";
-import { officeSections, prayerHeading } from "../reader-sections.js";
+import { MOMENT_OF_PRAYER_TITLE, officeSections, prayerHeading } from "../reader-sections.js";
 import { printSections } from "./print-sections.mjs";
 import { preferences, timedOffices } from "../reader-rules.js";
 import { composeDailyOffice } from "../daily-office.js";
@@ -247,9 +247,13 @@ function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document, o
     const ref = service ? ` data-reading="${slot}"` : "";
     return [key, name, text, `<p class="edition">${edition}</p><div class="text" data-source="${source}"${ref}>${content}</div>`];
   }
-  const parts = document ? traditionalParts(document, scripture) : simple.map(({ id, label, citation, reference, text }) =>
-    citation ? scripture(id, label, citation, reference)
-      : [id, label, "", id === "moment" ? escapeHtml(text) : prayerText(text), id === "opening" ? prayerHeading(prayer) : label]);
+  const parts = document ? traditionalParts(document, scripture) : simple.map(({ id, label, citation, reference, text }) => {
+    if (citation) return scripture(id, label, citation, reference);
+    if (id === "moment") {
+      return [id, label, "", `<div class="text"><div class="moment"><strong>${escapeHtml(MOMENT_OF_PRAYER_TITLE)}</strong><p>${escapeHtml(text)}</p></div></div>`];
+    }
+    return [id, label, "", prayerText(text), id === "opening" ? prayerHeading(prayer) : label];
+  });
   const links = document && !timed ? traditionalLinks(parts) : parts.map(([key, name, text]) => {
     const symbol = isPsalm(key) ? psalmOfficeIcon(key) : "";
     const label = !symbol ? escapeHtml(name) : `<span class="single">${name}</span>` +
@@ -265,11 +269,10 @@ function dailyPrayer(view, simple, readPassage, icon, settings, kjv, document, o
     const office = value => `<span class="one">${escapeHtml(value)}</span>`;
     const label = isPsalm(key) ? '<span class="pair">Psalms</span>' + office(name) : escapeHtml(title);
     const citation = isPsalm(key) ? `<span class="pair">${psalmPair}</span>` + office(text) : escapeHtml(text);
-    const body = key === "moment"
-      ? `<div class="text"><div class="moment"><h2><span>${label}</span></h2><p>${content}</p></div></div>`
-      : `<h2>${label}</h2>${text && !timed ? `<h3 class="reference">${citation}</h3>` : ""}${content}`;
     return `<div class="passage" id="${key}">
-${body}
+<h2>${label}</h2>
+${text && !timed ? `<h3 class="reference">${citation}</h3>` : ""}
+${content}
 <a class="back" href="#readings">Back to readings</a>
 </div>`;
   });

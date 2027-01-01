@@ -34,6 +34,8 @@ jobs:
       - run: npm run build:epub
       - name: Build Kindle prayer pages
         run: node scripts/build-kindle.mjs
+      - name: Bundle the web reader in the publish copy
+        run: node scripts/build-web.mjs > app.bundle.js && mv app.bundle.js app.js
       - name: Publish to the staging repository
         env:
           STAGING_REPO_TOKEN: ${{ secrets.STAGING_REPO_TOKEN }}

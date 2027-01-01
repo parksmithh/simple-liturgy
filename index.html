@@ -58,14 +58,13 @@
   <meta name="twitter:image" content="https://simpleliturgy.com/assets/og-daily-prayer.jpg">
   <meta name="twitter:image:alt" content="Simple Liturgy above a woodcut of a country chapel and a red sun rising over the hills.">
   <title>Simple Liturgy — Morning and Evening Prayer</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.3.185">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=0.3.185">
-  <link rel="icon" href="./icon.svg?v=0.3.185" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.3.186">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=0.3.186">
+  <link rel="icon" href="./icon.svg?v=0.3.186" type="image/svg+xml">
   <!-- Keep the preload scanner from downloading the app during a Kindle redirect. -->
   <template id="app-assets">
-    <link rel="stylesheet" blocking="render" href="./design-tokens.css?v=0.3.185">
-    <link rel="stylesheet" blocking="render" href="./app.css?v=0.3.185">
-    <link rel="modulepreload" href="./app.js?v=0.3.185">
+    <link rel="stylesheet" blocking="render" href="./design-tokens.css?v=0.3.186">
+    <link rel="stylesheet" blocking="render" href="./app.css?v=0.3.186">
   </template>
   <script>
     if (!useKindleReader) document.head.appendChild(document.getElementById("app-assets").content);
@@ -529,7 +528,7 @@
         retry.hidden = false;
       }
       const timer = setTimeout(() => offerRetry("The reader is taking longer than usual."), 12000);
-      import("./app.js?v=0.3.185").catch(error => {
+      import("./app.js?v=0.3.186").catch(error => {
         console.error("Reader startup failed", error);
         offerRetry("The reader couldn’t start. Please try again.");
       }).finally(() => clearTimeout(timer));

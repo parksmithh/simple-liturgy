@@ -82,6 +82,15 @@ h3 { font-size: 2.4em; line-height: 1.12; margin-top: .32em; }
 .text .cite { font-size: 1.55em; margin-bottom: .38em; }
 .prayer, .prose { font-size: 1.6em; line-height: 1.4; }
 .prayer p { margin: 0; padding: 0; }
+.moment {
+  max-width: 24em; margin: auto; padding: 1.3em .9em; box-sizing: border-box;
+  border: 1px solid; border-radius: 2px; text-align: center;
+  border-color: color-mix(in srgb, currentColor 38%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  -webkit-column-break-inside: avoid; break-inside: avoid;
+}
+#moment h2 { color: inherit; text-transform: none; letter-spacing: normal; }
+.moment p { padding: 0; margin: .55em 0 0; font-size: .92em; word-spacing: .1em; }
 
 /* Keep both columns in reading order, including on WebKit without CSS Grid. */
 .traditional .icon { margin: .85em 0; }
@@ -101,16 +110,6 @@ h3 { font-size: 2.4em; line-height: 1.12; margin-top: .32em; }
 .traditional .compact a { min-height: 2.4em; }
 .traditional .links i { position: absolute; top: .76em; left: 0; font: normal .68em/1 monospace; }
 .traditional .links small { display: block; font-weight: normal; margin-top: .12em; }
-.rite h4 { font-size: 1.3em; line-height: 1.1; margin: 0 0 .25em; }
-.rite h4, .rite .source:first-child, .rite h4 + .source, .rite .rubric { -webkit-column-break-after: avoid; break-after: avoid; }
-.rite .source, .rite .rubric { padding: 0; font-size: .85em; font-style: italic; }
-.rite strong { display: block; padding-left: .8em; -webkit-column-break-before: avoid; break-before: avoid; }
-.psalter p, .canticle p { -webkit-column-break-inside: avoid; break-inside: avoid; }
-.prose p, .rite .gloria { padding: 0; }
-.rite .gloria { font-size: 1.1em; line-height: 1.4; }
-.canticle p { padding-left: 3em; }
-.canticle b { margin-left: -4em; width: 3.7em; }
-
 .sans-serif .text, .sans-serif h3, .sans-serif .links strong, .sans-serif .traditional .links a { font-family: sans-serif; }
 .monospace .text, .monospace h3, .monospace .links strong, .monospace .traditional .links a { font-family: monospace; }
 

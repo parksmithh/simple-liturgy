@@ -815,6 +815,18 @@ check("index.html has the reader shell and settings controls", () => {
   assert(absent.length === 0, `app.js selectors missing from index.html: ${absent.join(", ")}`);
 });
 
+await checkAsync("the published reader needs only its entry script to start", async () => {
+  const { bundleReader } = await import("./build-web.mjs");
+  const bundled = await bundleReader();
+  assert(bundled.includes(`./analytics.js?v=${APP_VERSION}`) && bundled.includes("import.meta.url"),
+    "keep analytics optional and resolve artwork from the published reader URL");
+  for (const name of ["staging.yml", "publish-pages.yml"]) {
+    const workflow = await readText(".github/workflows", name);
+    assert(workflow.includes("node scripts/build-web.mjs > app.bundle.js && mv app.bundle.js app.js"),
+      `${name} must publish the single-file reader`);
+  }
+});
+
 await checkAsync("a failed or stalled app import gives the reader a working retry", async () => {
   const source = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
     .replace(`import("./app.js?v=${APP_VERSION}")`, "loadReader()");
@@ -1259,8 +1271,9 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
     const sections = [...day.matchAll(/class="passage" id="([^"]+)"/g)].map(match => match[1]);
     assert(sections.join() === order.join(), "page turns cover prayer through Gloria in reading order");
     const moment = day.split('id="moment">')[1].split('<a class="back"')[0];
-    assert(day.includes(`href="#moment">${MOMENT_OF_PRAYER_HEADING}</a>`) && moment.includes('class="moment"')
-      && plain(moment) === `${MOMENT_OF_PRAYER_HEADING} ${MOMENT_OF_PRAYER_TEXT}`, "Kindle shows one prayer card with no extra label");
+    assert(day.includes(`href="#moment">${MOMENT_OF_PRAYER_HEADING}</a>`) && moment.startsWith(`<h2>${MOMENT_OF_PRAYER_HEADING}</h2>`)
+      && plain(moment.split('class="moment">')[1]) === `Moment of prayer ${MOMENT_OF_PRAYER_TEXT}`,
+      "Kindle keeps the section heading above the prayer card");
     assert(day.match(/class="back" href="#readings"/g)?.length === order.length,
       "every section has a way back without scripting");
     for (const section of sections) {
@@ -2015,12 +2028,13 @@ await checkAsync("Simple Liturgy Lord's Prayer renders in focus and overview", a
   assert(!overview.includes(MOMENT_OF_PRAYER_TEXT), "overview moment of prayer must be label-only");
   const momentFocus = screenHtml(model(bundle, { offset: 0, focus: "MOMENT_OF_PRAYER", focusPage: 0 }, today, collects));
   assert(momentFocus.includes(`data-reading="MOMENT_OF_PRAYER"`), "focus must target MOMENT_OF_PRAYER");
-  assert(MOMENT_OF_PRAYER_HEADING === "Moment of prayer" && MOMENT_OF_PRAYER_TEXT === "Worship · Listen · Tell · Ask",
+  assert(MOMENT_OF_PRAYER_HEADING === "A Moment of Prayer" && MOMENT_OF_PRAYER_TEXT === "Worship · Listen · Tell · Ask",
     "the prayer prompts follow the approved order");
-  const card = momentFocus.split('data-reading="MOMENT_OF_PRAYER">')[1];
-  assert(card.includes('class="timed-office-aside moment-of-prayer"')
-    && card.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() === `${MOMENT_OF_PRAYER_HEADING} ${MOMENT_OF_PRAYER_TEXT}`,
-    "focus shows only the prayer block with the heading and prompts");
+  const section = momentFocus.split('data-reading="MOMENT_OF_PRAYER">')[1];
+  const card = section.split('class="timed-office-aside moment-of-prayer">')[1];
+  assert(section.startsWith(`<span class="label">${MOMENT_OF_PRAYER_HEADING}</span>`)
+    && card?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() === `Moment of prayer ${MOMENT_OF_PRAYER_TEXT}`,
+    "focus keeps the section heading above the prayer card");
   const focus = screenHtml(model(bundle, { offset: 0, focus: "LORDS_PRAYER", focusPage: 0 }, today, collects));
   assert(focus.includes(`data-reading="LORDS_PRAYER"`), "focus must target LORDS_PRAYER");
   assert(focus.includes(LORDS_PRAYER_HEADING), "focus label must use the shared heading");

@@ -89,7 +89,6 @@ h3 { font-size: 2.4em; line-height: 1.12; margin-top: .32em; }
   background: color-mix(in srgb, currentColor 5%, transparent);
   -webkit-column-break-inside: avoid; break-inside: avoid;
 }
-#moment h2 { color: inherit; text-transform: none; letter-spacing: normal; }
 .moment p { padding: 0; margin: .55em 0 0; font-size: .92em; word-spacing: .1em; }
 
 /* Keep both columns in reading order, including on WebKit without CSS Grid. */

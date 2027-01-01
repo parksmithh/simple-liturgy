@@ -45,6 +45,9 @@ jobs:
       - run: npm run build:epub
       - name: Build Kindle prayer pages
         run: node scripts/build-kindle.mjs
+      - name: Bundle the web reader in the publish copy
+        if: hashFiles('scripts/build-web.mjs') != ''
+        run: node scripts/build-web.mjs > app.bundle.js && mv app.bundle.js app.js
       - run: rm -rf node_modules
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

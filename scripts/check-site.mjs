@@ -815,6 +815,43 @@ check("index.html has the reader shell and settings controls", () => {
   assert(absent.length === 0, `app.js selectors missing from index.html: ${absent.join(", ")}`);
 });
 
+await checkAsync("a failed or stalled app import gives the reader a working retry", async () => {
+  const source = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+    .replace(`import("./app.js?v=${APP_VERSION}")`, "loadReader()");
+  for (const outcome of ["failed", "stalled", "ready"]) {
+    let timeout, reloaded = false;
+    const retry = { hidden: true };
+    const message = { textContent: "Loading readings…" };
+    const elements = { "#startup-message": message, "#retry-reader": retry };
+    runInNewContext(source, {
+      useKindleReader: false,
+      document: { querySelector: selector => elements[selector] },
+      location: { reload() { reloaded = true; } },
+      setTimeout(callback) { timeout = callback; },
+      clearTimeout() { timeout = null; },
+      loadReader() {
+        if (outcome === "failed") return Promise.reject(new Error("Module unavailable"));
+        return outcome === "ready" ? Promise.resolve() : new Promise(() => {});
+      },
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    if (outcome === "ready") {
+      assert(!timeout && retry.hidden, "a working reader must not be interrupted");
+      continue;
+    }
+    if (outcome === "stalled") timeout();
+    assert(!retry.hidden && !message.textContent.includes("Loading readings"), `${outcome} import must offer recovery`);
+    retry.onclick();
+    assert(reloaded, "retry reloads the document so failed module imports can run again");
+  }
+});
+
+check("blocking analytics cannot block the reader or its offline installation", () => {
+  assert(![...appJs.matchAll(IMPORT_REF)].some(match => stripQuery(match[1]) === "./analytics.js"),
+    "analytics must not be a static reader dependency");
+  assert(!extractShellPaths(workerSource).includes("./analytics.js"), "analytics must not be required to install the reader");
+});
+
 check("Kindle opens the light reader before the app starts", () => {
   const firstScript = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
   function redirect(userAgent, script = { noModule: false }) {

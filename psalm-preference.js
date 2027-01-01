@@ -1,6 +1,6 @@
-import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.184";
+import { createBoundaryTimer } from "./boundary-timer.js?v=0.3.185";
 
-import { preferences, preference, commonOffice, cutoffHour } from "./reader-rules.js?v=0.3.184";
+import { preferences, preference, commonOffice, cutoffHour } from "./reader-rules.js?v=0.3.185";
 
 const { key: STORAGE_KEY, choices } = preferences["psalm-display"];
 const MODES = new Set(choices);

@@ -1842,6 +1842,44 @@ await checkAsync("reader header pairs the feast or season with the office and co
   }
 });
 
+await checkAsync("weekday collects follow their appointed week across the reading pack", async () => {
+  const { dates } = parseBundle(await readText("firmware/circuitpython/readings.active.jsonl"));
+  const collects = parseCollects(await readText("data/collects/collects.json"));
+  const title = day => resolvePrayer(collects, day)?.title;
+  for (const [iso, day] of dates) {
+    assert(resolvePrayer(collects, day)?.text, `missing collect on ${iso}`);
+    if (day.feast) continue;
+    const weekday = new Date(iso).getUTCDay();
+    const sunday = dates.get(addDays(iso, -weekday));
+    if (!sunday || !weekday) continue;
+    if (day.label === "Christmas and Following") {
+      // Jan 1 can be both Holy Name and the underlying first Sunday.
+      const expected = sunday.label.endsWith("Sunday after Christmas")
+        ? `${sunday.label} Day` : "The Nativity of Our Lord: Christmas Day";
+      assert(title(day) === expected, `${iso} should use ${expected}`);
+    } else if (day.label.startsWith("Week of ") && day.label === sunday.label && !sunday.feast) {
+      const expected = day.label === "Week of 6 Easter" && weekday >= 4 ? "Ascension Day" : title(sunday);
+      assert(title(day) === expected, `${iso} should use ${expected}`);
+    }
+  }
+
+  for (const [iso, expected] of [
+    ["2025-01-02", "First Sunday after Christmas Day"],
+    ["2026-12-28", "Saint John"],
+    ["2026-12-29", "The Holy Innocents"],
+    ["2026-12-30", "First Sunday after Christmas Day"],
+    ["2027-01-01", "The Holy Name"],
+    ["2027-01-02", "First Sunday after Christmas Day"],
+    ["2027-01-04", "Second Sunday after Christmas Day"],
+    ["2027-01-06", "The Epiphany"],
+    ["2027-05-17", "Proper 2"],
+    ["2027-05-24", "Proper 3"],
+    ["2033-12-31", "The Nativity of Our Lord: Christmas Day"],
+    ["2034-01-01", "The Holy Name"],
+    ["2034-01-02", "First Sunday after Christmas Day"],
+  ]) assert(title(dates.get(iso)) === expected, `${iso} should use ${expected}`);
+});
+
 await checkAsync("Christmas Eve appears in the calendar and reader without replacing Advent IV", async () => {
   const bundle = parseBundle(await readText("firmware/circuitpython/readings.active.jsonl"));
   const collects = parseCollects(await readText("data/collects/collects.json"));

@@ -1,20 +1,20 @@
-import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.187";
+import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.188";
 import {
   DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
   MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TITLE, MOMENT_OF_PRAYER_TEXT,
   PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
   prayerHeading, scriptureKeyForNormalizedCitation, simpleSections,
-} from "./reader-sections.js?v=0.3.187";
+} from "./reader-sections.js?v=0.3.188";
 export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT, MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TEXT };
-import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.187";
-import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.187";
-import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.187";
-import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.187";
+import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.188";
+import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.188";
+import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.188";
+import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.188";
 import {
   adaptLegacyTimedOffice,
   officeDocumentToViewSections,
-} from "./office-document.js?v=0.3.187";
-import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.187";
+} from "./office-document.js?v=0.3.188";
+import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.188";
 
 export function parseBundle(text) {
   const readings = new Map();
@@ -515,15 +515,23 @@ export function stateForDate(today, targetDate) {
   return { ...createState(), offset: Math.round((targetTime - todayTime) / dayMilliseconds) };
 }
 
+// Keep formal feast names in the calendar and prayer titles.
+function feastSeasonName(title) {
+  if (title === "Christmas Day") return "Christmas";
+  if (title === "Easter Day") return "Easter";
+  if (title === "Day of Pentecost") return "Pentecost";
+  return null;
+}
+
 export function liturgicalSeason(label) {
   if (/Advent/i.test(label)) return "Advent";
-  if (/Christmas/i.test(label)) return "Christmas";
+  if (/Christmas/i.test(label)) return "Christmastide";
   if (/Epiphany/i.test(label)) return "Epiphany";
   if (/Holy Week/i.test(label)) return "Holy Week";
   if (/Ash Wednesday|Lent/i.test(label)) return "Lent";
-  if (/Easter/i.test(label)) return "Easter";
+  if (/Easter/i.test(label)) return "Eastertide";
   if (/Day of Pentecost/i.test(label)) return "Pentecost";
-  if (/Trinity|Proper/i.test(label)) return "After Pentecost";
+  if (/Trinity|Proper/i.test(label)) return "Ordinary Time";
   return label;
 }
 
@@ -561,7 +569,7 @@ export function upcomingFeastDays(bundle, today) {
       return {
         date: day.date,
         title,
-        season: liturgicalSeason(day.label),
+        season: feastSeasonName(title) || liturgicalSeason(day.label),
         kind: churchFeast ? "Feast day" : "Seasonal day",
       };
     })
@@ -1194,7 +1202,8 @@ function compactYear(year) {
 }
 
 export function readerHeader(view, service) {
-  const banner = readerBanner(view) || seasonalTitleForDay(view) || liturgicalSeason(view.label);
+  const title = readerBanner(view) || seasonalTitleForDay(view);
+  const banner = feastSeasonName(title) || title || liturgicalSeason(view.label);
   const office = { morning: "Morning", evening: "Evening", noonday: "Noonday", compline: "Compline" }[service];
   // Named weeks such as Holy Week have no number in the lectionary.
   const week = view.label?.match(/^Week of (?:Proper )?(\d+)\b/)?.[1];

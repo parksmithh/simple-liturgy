@@ -1237,7 +1237,7 @@ await checkAsync("Kindle serves one self-contained day and a script-free calenda
       "2 Peter 2:1-10a", "Mark 1:1-8", "The beginning of the Good News", "Our Father in heaven", "Glory to the Father"]) {
       assert(day.includes(text), `Kindle is missing ${text}`);
     }
-    assert((await read("2026-12-25.html")).includes("Christmas Day"), "feast name");
+    assert((await read("2026-12-25.html")).includes('>Christmas</span>'), "Christmas header");
     assert(!/<iframe|<link[^>]+manifest/i.test(day), "day stays independent of the app");
     const icons = [...day.matchAll(/<img class="icon" src="([^"]+)"/g)];
     assert(icons.length === 1 && icons[0][1] === "lit-21-advent.png", "one seasonal icon for the Advent overview");
@@ -1829,7 +1829,17 @@ await checkAsync("reader header pairs the feast or season with the office and co
   for (const [date, banner, meta] of [
     ["2026-12-19", "Advent", "W3 Y1"],
     ["2026-12-21", "St. Thomas", "W4 Y1"],
-    ["2026-11-25", "After Pentecost", "W29 Y2"],
+    ["2026-11-25", "Ordinary Time", "W29 Y2"],
+    ["2026-12-25", "Christmas", "Y1"],
+    ["2026-12-26", "St. Stephen", "Y1"],
+    ["2027-01-02", "Christmastide", "Y1"],
+    ["2027-03-28", "Easter", "Y1"],
+    ["2027-03-29", "Eastertide", "Y1"],
+    ["2027-05-06", "Ascension Day", "W6 Y1"],
+    ["2027-05-15", "Eastertide", "W7 Y1"],
+    ["2027-05-16", "Pentecost", "Y1"],
+    ["2027-05-17", "Ordinary Time", "W2 Y1"],
+    ["2027-05-23", "Trinity Sunday", "Y1"],
     ["2026-03-29", "Palm Sunday", "Y2"],
     ["2026-03-31", "Holy Week", "Y2"],
   ]) {

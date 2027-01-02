@@ -1,6 +1,6 @@
-import { commonOffice, cutoffHour } from "./reader-rules.js?v=0.3.187";
-import { complineServiceAt } from "./compline-preference.js?v=0.3.187";
-import { noondayServiceAt } from "./noonday-preference.js?v=0.3.187";
+import { commonOffice, cutoffHour } from "./reader-rules.js?v=0.3.188";
+import { complineServiceAt } from "./compline-preference.js?v=0.3.188";
+import { noondayServiceAt } from "./noonday-preference.js?v=0.3.188";
 
 export function localIsoDate(date = new Date()) {
   const year = date.getFullYear();

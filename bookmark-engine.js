@@ -1,20 +1,20 @@
-import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.186";
+import { pageTurn, swipeDirection } from "./reader-rules.js?v=0.3.187";
 import {
   DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT,
   MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TITLE, MOMENT_OF_PRAYER_TEXT,
   PSALM_OFFICE_LABELS, READING_LABELS, isScriptureLesson, normalizedCitation, officeSections,
   prayerHeading, scriptureKeyForNormalizedCitation, simpleSections,
-} from "./reader-sections.js?v=0.3.186";
+} from "./reader-sections.js?v=0.3.187";
 export { DAILY_FOCUS_ORDER, GLORIA_TEXT, LORDS_PRAYER_HEADING, LORDS_PRAYER_TEXT, MOMENT_OF_PRAYER_HEADING, MOMENT_OF_PRAYER_TEXT };
-import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.186";
-import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.186";
-import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.186";
-import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.186";
+import { wikipediaUrlForFeast } from "./feast-wikipedia.js?v=0.3.187";
+import { isFullOfficeService } from "./full-office-lifecycle.js?v=0.3.187";
+import { EVE_PSALMS } from "./eve-psalms.js?v=0.3.187";
+import { christmasEveningPsalms, lessonCitation, psalmCitation } from "./lectionary.js?v=0.3.187";
 import {
   adaptLegacyTimedOffice,
   officeDocumentToViewSections,
-} from "./office-document.js?v=0.3.186";
-import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.186";
+} from "./office-document.js?v=0.3.187";
+import { scripturePageBodyText, scripturePageShowsCitation, VERSE_CONTINUATION } from "./scripture-reading.js?v=0.3.187";
 
 export function parseBundle(text) {
   const readings = new Map();
@@ -77,7 +77,8 @@ function prayerTitleForDay(day) {
   if (day.feast === "Nativity of St. John the Baptist") return "The Nativity of Saint John the Baptist";
   if (day.feast) return day.feast;
 
-  const weekday = new Date(`${day.date}T12:00:00Z`).getUTCDay();
+  const date = new Date(`${day.date}T12:00:00Z`);
+  const weekday = date.getUTCDay();
   if (day.label === "Holy Week") {
     return [
       "Sunday of the Passion: Palm Sunday", "Monday in Holy Week", "Tuesday in Holy Week",
@@ -91,7 +92,15 @@ function prayerTitleForDay(day) {
     ][weekday];
   }
   if (day.label === "Week of 6 Easter" && weekday >= 4) return "Ascension Day";
-  if (day.label === "Christmas and Following") return "The Nativity of Our Lord: Christmas Day";
+  if (day.label === "Christmas and Following") {
+    // BCP pp. 212–214. The reading pack uses one weekday label across both
+    // Sundays. Count from Dec 25 even when the pack starts mid-season.
+    const daysSinceChristmas = date.getUTCMonth() === 0 ? date.getUTCDate() + 6 : date.getUTCDate() - 25;
+    const sunday = daysSinceChristmas - weekday;
+    if (sunday > 7) return "Second Sunday after Christmas Day";
+    if (sunday > 0) return "First Sunday after Christmas Day";
+    return "The Nativity of Our Lord: Christmas Day";
+  }
   if (day.label === "First Sunday after Christmas") return "First Sunday after Christmas Day";
   if (day.label === "Second Sunday after Christmas") return "Second Sunday after Christmas Day";
   if (day.label === "The Epiphany and Following") return "The Epiphany";
